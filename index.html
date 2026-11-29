@@ -2686,8 +2686,8 @@ function storyMonthly() {
   S.ts.forEach(e => {
     if (e.state === 'wait' && e.at <= now) {
       const realms = Object.keys(LOCS).filter(n => LOCS[n].type === 'realm' && !LOCS[n].hidden && !S.ts.some(x => x.state === 'out' && x.loc === n));
-      e.state = 'out'; e.loc = e.preLoc && realms.includes(e.preLoc) ? e.preLoc : pick(realms); e.until = now + 2;
-      news.push(`天書第${e.j}卷（${e.g}）現身於【${e.loc}】！各大門派已經出發，兩個月內打倒那裡的頭目就能拿到。`);
+      e.state = 'out'; e.loc = e.preLoc && realms.includes(e.preLoc) ? e.preLoc : pick(realms); e.until = now + 3;
+      news.push(`天書第${e.j}卷（${e.g}）現身於【${e.loc}】！各大門派已經出發，三個月內打倒那裡的頭目就能拿到。九卷：「嘎！快去${e.loc}！」`);
     } else if (e.state === 'out' && now >= e.until) {
       e.state = 'sect'; e.holder = pick(SECTS); news.push(`天書第${e.j}卷被【${e.holder}】搶走了！${e.holder}掌門閉關修練絕學。`);
     }
@@ -2755,11 +2755,11 @@ function tsPursuit(dest) {
 function tianjiAsk() {
   ensureStory(P); P.flags = P.flags || {};
   const free = P.flags.殘頁 && !P.flags.殘頁用;
-  if (!free) { if (P.silver < 100) return toast('要 100 兩'); P.silver -= 100; } else P.flags.殘頁用 = 1;
+  if (!free) { if (P.silver < 50) return toast('要 50 兩'); P.silver -= 50; } else P.flags.殘頁用 = 1;
   const now = mIndex(P.t);
   const rows = P.story.ts.map(e => `<li>第${e.j}卷（${e.g}）：${e.state === 'wait' ? '尚未出世' : e.state === 'out' ? `在【${e.loc}】，還剩約 ${Math.max(1, (e.until - now) * 3)} 旬` : e.state === 'player' ? '<b style="color:var(--jade)">在你手上</b>' : `被【${e.holder}】搶走（攻破山門可奪回）`}</li>`).join('');
   save();
-  modal(`<h2 class="brush">天機閣・天書下落</h2>${npcPic('天機閣主', 120)}<p class="muted">閣主搖著扇子：「${free ? '有殘頁的客人，這次免費。' : '一百兩，童叟無欺。'}」</p><ul>${rows}</ul><p class="muted">最大反派的身分：${P.t.y >= 7 ? `<b>${P.story.villain}</b>——${VILLAINS[P.story.villain].desc}` : '天機不可洩漏（第 7 年後才打聽得到）'}</p><button class="btn" onclick="closeModal()">知道了</button>`, { closable: 1 });
+  modal(`<h2 class="brush">天機閣・天書下落</h2>${npcPic('天機閣主', 120)}<p class="muted">閣主搖著扇子：「${free ? '有殘頁的客人，這次免費。' : '五十兩，最近打折。'}」</p><ul>${rows}</ul><p class="muted">最大反派的身分：${P.t.y >= 7 ? `<b>${P.story.villain}</b>——${VILLAINS[P.story.villain].desc}` : '天機不可洩漏（第 7 年後才打聽得到）'}</p><button class="btn" onclick="closeModal()">知道了</button>`, { closable: 1 });
 }
 
 // ── 序章
@@ -7358,6 +7358,7 @@ function showMap(sel) {
     return `<g class="mloc" data-n="${n}" style="cursor:pointer">
       ${n === here ? `<circle cx="${L.x}" cy="${L.y}" r="${r + 9}" fill="none" stroke="#c9a14a" stroke-width="3" stroke-dasharray="5 4"/>` : ''}
       ${n === sel ? `<circle cx="${L.x}" cy="${L.y}" r="${r + 6}" fill="rgba(201,161,74,.35)"/>` : ''}
+      ${typeof tsAt === 'function' && tsAt(n) ? `<circle cx="${L.x}" cy="${L.y}" r="${r + 12}" fill="none" stroke="#b0302a" stroke-width="3"><animate attributeName="r" values="${r + 8};${r + 16};${r + 8}" dur="1.6s" repeatCount="indefinite"/></circle><text x="${L.x}" y="${L.y - r - 14}" text-anchor="middle" font-size="13" fill="#b0302a" font-weight="700">天書</text>` : ''}
       <rect x="${L.x - r - wide}" y="${L.y - r}" width="${r * 2 + wide * 2}" height="${r * 2}" rx="5" fill="${col}" opacity=".92" transform="rotate(${(n.charCodeAt(0) % 9) - 4} ${L.x} ${L.y})"/>
       <text x="${L.x}" y="${L.y + fs / 3}" text-anchor="middle" font-size="${fs}" fill="#f6eedb" font-family="'Ma Shan Zheng','標楷體',serif">${n}</text>
       <text x="${L.x}" y="${L.y + r + 14}" text-anchor="middle" font-size="11" fill="#5b4a36">${lab}</text></g>`;
@@ -7692,6 +7693,11 @@ function countdowns() {
   if (P.eco && P.eco.debt) { const d = P.eco.debt.due - M; out.push(d > 0 ? `錢莊還款：${d} 個月` : '<b style="color:var(--red)">錢莊欠款逾期</b>'); }
   if (P.exec && P.exec.m === M) out.push(`<b style="color:var(--red)">${P.exec.c}劫法場（本月）</b>`);
   out.push(t.x === 2 ? '鬼市：<b>開市中</b>' : `鬼市：${2 - t.x} 旬後開`);
+  try { ensureStory(P); const now = M;
+    P.story.ts.filter(e => e.state === 'out').forEach(e => out.unshift(`<b style="color:var(--red)">天書第${e.j}卷在【${e.loc}】：剩約 ${Math.max(1, (e.until - now) * 3)} 旬</b>`));
+    const nx = P.story.ts.filter(e => e.state === 'wait').sort((a, b) => a.at - b.at)[0]; if (nx) { const d = nx.at - now; out.push(d <= 1 ? `天書第${nx.j}卷：<b>快出世了</b>` : `天書第${nx.j}卷：約 ${d} 個月後出世`); }
+    const sk = P.story.ts.filter(e => e.state === 'sect'); if (sk.length) out.push(`被搶走的天書：${sk.map(e => `第${e.j}卷在${e.holder}`).join('、')}（攻山門可奪回）`);
+  } catch (e) {}
   return out;
 }
 (function () {
