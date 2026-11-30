@@ -4098,15 +4098,27 @@ function showCasino() {
     ['離開', '出', '', 'showHub()'],
   ];
   app().innerHTML = topbar() + `<div class="screen"><div class="row" style="justify-content:space-between"><h1 class="brush">${P.loc}賭坊</h1><button class="btn" onclick="showHub()">返回</button></div>
-   <div class="panel">身上 ${P.silver} 兩　本城淨贏 <b style="color:${net >= 0 ? 'var(--jade)' : 'var(--red)'}">${net}</b>　累計贏 ${G.gross}　已贏遍 ${BIG_CITIES.filter(c => (G.city[c] || 0) >= 300).length}/9 城</div>
+   <div class="panel">身上 ${P.silver} 兩　本月本城淨贏 <b>${gbMon().net}</b> / ${gbCap()}${gbMon().force ? '（老闆不敢管你）' : ''}　本城累計淨贏 <b style="color:${net >= 0 ? 'var(--jade)' : 'var(--red)'}">${net}</b>　累計贏 ${G.gross}　已贏遍 ${BIG_CITIES.filter(c => (G.city[c] || 0) >= 300).length}/9 城</div>
    <div class="hub-grid">${places.map(([n, i, d, f]) => `<button class="place" onclick="${f}"><h3 class="brush">${n}</h3><div class="muted">${d}</div><div class="ico">${i}</div></button>`).join('')}</div></div>`;
 }
 function betPick(title, cb, extra = '') {
   const ok = BETS.filter(b => b <= P.silver); if (!ok.length) return toast('身上錢不夠下注');
   modal(`<h2 class="brush">${title}</h2>${extra}<p>下注多少？（身上 ${P.silver} 兩）</p><div class="row">${ok.map(b => `<button class="btn" onclick="closeModal();(${cb})(${b})">${b} 兩</button>`).join('')}<button class="btn ghost" onclick="closeModal()">算了</button></div>`, { closable: 1 });
 }
+// 每座城賭坊每月淨贏上限：越後面越高（300 ＋ 年數 ×200）
+const gbCap = () => 300 + 200 * (P.t.y || 1);
+function gbMon() { const G = P.gb, M = mIndex(P.t); G.mon = G.mon || {}; const r = G.mon[P.loc]; if (!r || r.m !== M) G.mon[P.loc] = { m: M, net: 0, force: 0 }; return G.mon[P.loc]; }
+function gbAdd(d) { const r = gbMon(); r.net += d; }
+function gbGate(go) {
+  ensureCraft(P); const r = gbMon(), cap = gbCap();
+  if (r.net < cap || r.force) return go();
+  modal(`<h2 class="brush">老闆請你走</h2><p>賭坊老闆皮笑肉不笑地擋在桌前：「這位爺，這個月您在小店已經贏了 ${r.net} 兩，小店本小利薄，下個月再來吧。」</p><p class="muted">本城賭坊每月最多讓你淨贏 ${cap} 兩（越後面越多），可以去別城的賭坊碰運氣。</p>
+   <div class="row" style="gap:6px"><button class="btn ghost" onclick="closeModal()">好吧</button><button class="btn red" id="gbf">硬要賭（打手會出來，懸賞 ＋1）</button></div>`);
+  $('#gbf').onclick = () => { closeModal(); const es = [0, 1, 2].map(i => { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv + (i ? 0 : 1), (i ? 40 : 80) + P.lv * 8); e.name = i ? '賭坊打手' : '賭坊打手頭'; return e; });
+    startBattle({ meet: '團戰', enemies: es, mode: '一般', title: '賭坊打手', field: '客棧', enemiesInfo: info(es), next: res => { if (res === 'win') { r.force = 1; addWanted(1, '賭坊鬧事'); save(); toast('老闆嚇得臉色發白：「您……您請便。」這個月可以繼續賭'); showCasino(); } else showHub(); } }); };
+}
 function gbSettle(win, bet, label) {
-  const G = P.gb; const d = win === true ? bet : win === false ? -bet : (typeof win === 'number' ? win : 0);
+  const G = P.gb; const d = win === true ? bet : win === false ? -bet : (typeof win === 'number' ? win : 0); gbAdd(d);
   if (Math.abs(d) >= 1000) jlog('江湖', `在${P.loc}賭坊一把${d > 0 ? '贏' : '輸'}了 ${Math.abs(d)} 兩`);
   P.silver = Math.max(0, P.silver + d); G.city[P.loc] = (G.city[P.loc] || 0) + d; if (d > 0) { G.gross += d; P.xin = Math.min(xinMax(P), P.xin + 3); }
   save(); return `${label}<p style="color:${d >= 0 ? 'var(--jade)' : 'var(--red)'};font-size:18px">${d > 0 ? `贏了 ${d} 兩！（心境 ＋3）` : d < 0 ? `輸了 ${-d} 兩` : '平手，退回賭注'}</p>`;
@@ -4118,7 +4130,7 @@ function caughtCheat(bet) {
   $('#cc').onclick = () => { closeModal(); const es = [makeEnemy('山賊', '山賊'), makeEnemy('山賊', '山賊')]; es.forEach(e => { scaleTo(e, P.lv, 30 + P.lv * 7); e.name = `賭場打手・${e.name.replace('山賊', '')}`; }); startBattle({ enemies: es, mode: '一般', title: '賭場打手', enemiesInfo: info(es), next: () => showCasino() }); };
 }
 // 擲骰
-function diceGame() { betPick('擲骰比大小', 'b => diceChoose(b)'); }
+function diceGame() { gbGate(() => betPick('擲骰比大小', 'b => diceChoose(b)')); }
 function diceChoose(bet) {
   modal(`<h2 class="brush">擲骰（${bet} 兩）</h2><p>押大（11～18）還是押小（3～10）？豹子莊家通吃。</p><div class="row"><button class="btn red" onclick="closeModal();diceRoll(${bet},'大',0)">押大</button><button class="btn red" onclick="closeModal();diceRoll(${bet},'小',0)">押小</button></div>
    <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="closeModal();diceRoll(${bet},'大',1)">出千押大（${Math.round(cheatRate() * 100)}%）</button><button class="btn ghost" onclick="closeModal();diceRoll(${bet},'小',1)">出千押小</button></div>`);
@@ -4135,7 +4147,7 @@ function diceRoll(bet, pickS, cheat) {
   modal(`<h2 class="brush">開！</h2><div style="font-size:54px;text-align:center">${d.map(dieF).join(' ')}</div><p style="text-align:center">${sum} 點・${leopard ? '豹子！莊家通吃' : big(d) ? '大' : '小'}</p>${gbSettle(win, bet, '')}<div class="row"><button class="btn red" onclick="closeModal();diceChoose(${Math.min(bet, P.silver) || 50})">再來一把</button><button class="btn" onclick="closeModal();showCasino()">不玩了</button></div>`);
 }
 // 天九
-function tjGame() { betPick('天九牌', 'b => tjDeal(b)'); }
+function tjGame() { gbGate(() => betPick('天九牌', 'b => tjDeal(b)')); }
 function tjDeal(bet) {
   const me = [R(1, 10), R(1, 10)], bk = [R(1, 10), R(1, 10)]; window._tj = { bet, me, bk };
   modal(`<h2 class="brush">天九（${bet} 兩）</h2><p>你的第一張：<b style="font-size:28px">${me[0]}</b> 點　莊家：一張蓋著、一張 <b>${bk[1]}</b></p><p class="muted">兩張加總取個位數比大小。</p>
@@ -4154,7 +4166,7 @@ function tjShow(mult, cheat) {
 // 鬥蟋蟀
 const CR_MOVE = ['咬', '撞', '鳴叫']; const CR_BEAT = { 咬: '鳴叫', 鳴叫: '撞', 撞: '咬' };
 const CR_HINT = { 咬: '對方蟋蟀在磨牙', 撞: '對方蟋蟀壓低身子往後退', 鳴叫: '對方蟋蟀翅膀抖個不停' };
-function cricketGame() {
+function cricketGame() { if (P.gb && P.gb.cricket && !window._gbOk) return gbGate(() => { window._gbOk = 1; try { cricketGame(); } finally { window._gbOk = 0; } });
   ensureCraft(P); const G = P.gb;
   if (!G.cricket) {
     if (P.silver < 50) return toast('買蟋蟀要 50 兩');
@@ -4181,7 +4193,7 @@ function crAct(m) {
   crRound(`你出「${m}」，對方「${o}」——${w > 0 ? '這回合你贏！' : '這回合對方贏。'}`);
 }
 // 賭神老頭
-function godGame() {
+function godGame() { if (!window._gbOk) return gbGate(() => { window._gbOk = 1; try { godGame(); } finally { window._gbOk = 0; } });
   const G = P.gb; if (G.god) return toast('錢多多看到你就躲');
   if (G.gross < 2000) return toast(`累計贏滿 2000 兩才夠格（目前 ${G.gross}）`);
   if (P.silver < 1000) return toast('底注 1000 兩');
@@ -4190,7 +4202,7 @@ function godGame() {
 function godRound(msg) {
   const D = window._gd, G = P.gb;
   if (D.me >= 3 || D.op >= 3) {
-    const win = D.me >= 3; P.silver = Math.max(0, P.silver + (win ? 3000 : -1000)); if (win) { G.god = 1; G.gross += 3000; G.city[P.loc] = (G.city[P.loc] || 0) + 3000; lifeLog('在賭坊打敗賭神老頭錢多多'); } else G.city[P.loc] = (G.city[P.loc] || 0) - 1000; save();
+    const win = D.me >= 3; P.silver = Math.max(0, P.silver + (win ? 3000 : -1000)); gbAdd(win ? 3000 : -1000); if (win) { G.god = 1; G.gross += 3000; G.city[P.loc] = (G.city[P.loc] || 0) + 3000; lifeLog('在賭坊打敗賭神老頭錢多多'); } else G.city[P.loc] = (G.city[P.loc] || 0) - 1000; save();
     return modal(`<h2 class="brush">${win ? '你打敗了賭神！' : '賭神贏了'}</h2><p>${msg}</p><p>${win ? '錢多多把骰子往桌上一丟：「長江後浪推前浪……這 3000 兩你拿去。」' : '錢多多笑咪咪收走 1000 兩：「回去再練個十年。」'}</p><button class="btn" onclick="closeModal();showCasino()">好</button>`);
   }
   const roll = () => R(1, 6) + R(1, 6) + R(1, 6); let me = roll(), op = roll(); if (op <= me && chance(0.2)) op = Math.min(18, me + R(1, 3));
