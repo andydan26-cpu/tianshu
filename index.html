@@ -4112,7 +4112,7 @@ function gbAdd(d) { const r = gbMon(); r.net += d; }
 function gbGate(go) {
   ensureCraft(P); const r = gbMon(), cap = gbCap();
   if (r.net < cap || r.force) return go();
-  modal(`<h2 class="brush">老闆請你走</h2><p>賭坊老闆皮笑肉不笑地擋在桌前：「這位爺，這個月您在小店已經贏了 ${r.net} 兩，小店本小利薄，下個月再來吧。」</p><p class="muted">本城賭坊每月最多讓你淨贏 ${cap} 兩（越後面越多），可以去別城的賭坊碰運氣。</p>
+  modal(`<h2 class="brush">老闆請你走</h2><p>賭坊老闆皮笑肉不笑地擋在桌前：「這位爺，這個月您在小店已經贏了 ${r.net} 兩，小店本小利薄，下個月再來吧。」</p><p class="muted">本城賭坊每月最多讓你淨贏 ${cap} 兩（越後面越多；出千贏的也算），可以去別城的賭坊碰運氣。</p>
    <div class="row" style="gap:6px"><button class="btn ghost" onclick="closeModal()">好吧</button><button class="btn red" id="gbf">硬要賭（打手會出來，懸賞 ＋1）</button></div>`);
   $('#gbf').onclick = () => { closeModal(); const es = [0, 1, 2].map(i => { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv + (i ? 0 : 1), (i ? 40 : 80) + P.lv * 8); e.name = i ? '賭坊打手' : '賭坊打手頭'; return e; });
     startBattle({ meet: '團戰', enemies: es, mode: '一般', title: '賭坊打手', field: '客棧', enemiesInfo: info(es), next: res => { if (res === 'win') { r.force = 1; addWanted(1, '賭坊鬧事'); save(); toast('老闆嚇得臉色發白：「您……您請便。」這個月可以繼續賭'); showCasino(); } else showHub(); } }); };
@@ -4132,6 +4132,7 @@ function caughtCheat(bet) {
 // 擲骰
 function diceGame() { gbGate(() => betPick('擲骰比大小', 'b => diceChoose(b)')); }
 function diceChoose(bet) {
+  { const r = gbMon(); if (r.net >= gbCap() && !r.force) return gbGate(() => {}); }   // 「再來一把」也擋（含出千）
   modal(`<h2 class="brush">擲骰（${bet} 兩）</h2><p>押大（11～18）還是押小（3～10）？豹子莊家通吃。</p><div class="row"><button class="btn red" onclick="closeModal();diceRoll(${bet},'大',0)">押大</button><button class="btn red" onclick="closeModal();diceRoll(${bet},'小',0)">押小</button></div>
    <div class="row" style="margin-top:6px"><button class="btn ghost" onclick="closeModal();diceRoll(${bet},'大',1)">出千押大（${Math.round(cheatRate() * 100)}%）</button><button class="btn ghost" onclick="closeModal();diceRoll(${bet},'小',1)">出千押小</button></div>`);
 }
