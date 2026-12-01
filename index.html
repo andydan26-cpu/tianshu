@@ -8428,7 +8428,7 @@ function teamAllies(n) {
 })();
 
 // ───────── 藏經閣研讀與走火入魔 ─────────
-const STUDY_COST = { 凡: 80, 良: 150, 精: 300, 絕: 600, 神: 1200 };
+const STUDY_COST = { 凡: 300, 良: 600, 精: 1500, 絕: 3000, 神: 10000 };
 function studyRisk() { return Math.max(3, 15 - Math.floor((P.a.悟性 || 0) / 10) * 2); }
 function showStudy() {
   const ns = Object.keys(P.coll || {}).filter(n => P.coll[n] > 0 && CARDS[n] && !isItem(CARDS[n]) && masteryStage(P.mastery[n]).s < 3);
@@ -8440,17 +8440,19 @@ function showStudy() {
 }
 function studyGo(n) {
   const c = STUDY_COST[CARDS[n].r] || 100; if (P.silver < c) return; P.silver -= c;
-  const before = P.mastery[n] || 0, msg = gainMastery(P, n, 30), got = (P.mastery[n] || 0) - before;
+  if (masteryStage(P.mastery[n] || 0).s >= 3) return toast('已達化境');
+  const before = P.mastery[n] || 0, msg = gainMastery(P, n, 100), got = (P.mastery[n] || 0) - before;
   let out = `研讀【${n}】，熟練度 ＋${got}。${msg ? msg + '！' : ''}`;
   if (!P.zhfm && Math.random() * 100 < studyRisk()) {
     P.zhfm = { wu: Math.min(5, P.a.悟性 - 1), gen: Math.min(5, P.a.根骨 - 1) };
     P.a.悟性 -= P.zhfm.wu; P.a.根骨 -= P.zhfm.gen; P.xinBonus = (P.xinBonus || 0) - 20;
     P.xin = Math.min(P.xin, xinMax(P)); jlog('大事', `研讀【${n}】時走火入魔`);
     save();
-    return modal(`<h2 class="brush" style="color:var(--red)">走火入魔！</h2><p>${out}</p><p>讀到一半氣血逆行，眼前一黑，一口血噴在秘笈上……你走火入魔了！</p><p>永久效果：每場戰鬥開場就入魔（傷害 ×2、25% 出招亂飛）、每回合氣血 −2、心境上限 −20、悟性 −${P.zhfm.wu}、根骨 −${P.zhfm.gen}。</p><p class="muted">藥王谷可用清心普善丹（雪蓮×2、千年靈芝×1、天山冰蠶×1＋1000 兩）化解。</p><button class="btn" onclick="showStudy()">知道了</button>`);
+    return modal(`<h2 class="brush" style="color:var(--red)">走火入魔！</h2><p>${out}</p><p>讀到一半氣血逆行，眼前一黑，一口血噴在秘笈上……你走火入魔了！</p><p>永久效果：每場戰鬥開場就入魔（傷害 ×2、25% 出招亂飛）、每回合氣血 −2、心境上限 −20、悟性 −${P.zhfm.wu}、根骨 −${P.zhfm.gen}。</p><p class="muted">藥王谷可用清心普善丹（雪蓮×2、千年靈芝×1、天山冰蠶×1＋1000 兩）化解。</p><button class="btn" onclick="closeModal();showShop()">知道了</button>`);
   }
-  save(); toast(out); showStudy();
+  save(); toast(out); showShop();
 }
+function libTrain(n) { studyGo(n); }
 const ZHFM_RX = { 雪蓮: 2, 千年靈芝: 1, 天山冰蠶: 1 };
 function zhfmOk() { P.mats = P.mats || {}; return Object.entries(ZHFM_RX).every(([k, v]) => (P.mats[k] || 0) >= v) && P.silver >= 1000; }
 function zhfmCure() {
@@ -8481,9 +8483,14 @@ function zhfmCure() {
   const f = window.showShop; if (typeof f !== 'function') return;
   window.showShop = function () {
     const r = f.apply(this, arguments);
-    const h = document.querySelector('.screen > .row'); if (h && /藏經閣/.test(h.textContent) && !document.getElementById('studyBtn')) {
-      h.insertAdjacentHTML('afterend', `<div class="panel" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>研讀秘笈</b><div class="muted" style="font-size:13px">花錢研讀已學的招式，熟練度大增；走火入魔機率 ${studyRisk()}%${P.zhfm ? '<b style="color:var(--red)">（你已走火入魔）</b>' : ''}</div></div><button class="btn" id="studyBtn" style="white-space:nowrap;flex:none" onclick="showStudy()">研讀</button></div>`);
+    const fl = SHOP_F; if (fl === '絕' || fl === '神') {   // 4、5 樓原本的修練＝研讀，補上走火入魔提示
+      const h = document.querySelector('.screen > .row'); if (h && !document.getElementById('studyTip')) h.insertAdjacentHTML('afterend', `<p class="muted" id="studyTip">研讀有 <b>${studyRisk()}%</b> 機率走火入魔（悟性越高越低）。${P.zhfm ? '<b style="color:var(--red)">你已走火入魔。</b>' : ''}</p>`);
+      return r;
     }
+    const tabs = document.querySelector('.screen .row[style*="flex-wrap"]'); if (!tabs || document.getElementById('studyBox')) return r;
+    const cost = STUDY_COST[fl], mine = Object.keys(P.coll).filter(n => P.coll[n] > 0 && CARDS[n] && !isItem(CARDS[n]) && CARDS[n].r === fl).sort();
+    tabs.insertAdjacentHTML('afterend', `<div class="panel" id="studyBox" style="margin:8px 0"><b>研讀秘笈・${fl}品</b><div class="muted" style="font-size:13px">選一招你已經會的${fl}品招式，每次 ${cost} 兩、熟練度 ＋100（悟性另有加成），不花行動點。有 <b>${studyRisk()}%</b> 機率走火入魔。${P.zhfm ? '<b style="color:var(--red)">你已走火入魔。</b>' : ''}</div>
+      ${mine.length ? `<div class="col" style="gap:6px;margin-top:6px">${mine.map(n => { const st = masteryStage(P.mastery[n] || 0); return `<button class="btn small" ${st.s >= 3 || P.silver < cost ? 'disabled' : ''} onclick="studyGo('${n}')">${n}（${STAGE_NAMES[st.s]}${st.s < 3 ? ` ${st.rest}/${st.need}` : ''}）${st.s >= 3 ? '・已化境' : `— ${cost} 兩`}</button>`; }).join('')}</div>` : `<p class="muted" style="margin:6px 0 0">你還沒有${fl}品招式。</p>`}</div>`);
     return r;
   };
 })();
