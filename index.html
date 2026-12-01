@@ -1563,6 +1563,7 @@ class Battle {
     if (t.st.護心 && t.hp - d <= 0) { d = t.hp - 1; delete t.st.護心; this.log(`護心鏡擋下致命一擊！`, 'big'); }
     if (t.isPlayer && t.hp - d <= 0 && typeof petSave === 'function' && petSave(this, t)) d = t.hp - 1;
     t.hp -= d; t.hurtAcc = (t.hurtAcc || 0) + d;
+    if (t.reviveLeft > 0 && t.hp <= 0) { t.reviveLeft--; t.reviveN = (t.reviveN || 0) + 1; t.maxhp *= 2; t.hp = t.maxhp; ATTRS.forEach(k => t.a[k] += 3); this.log(`${t.name} 倒下又站了起來！（第 ${t.reviveN} 次被打趴，還要再打趴 ${t.reviveLeft + 1} 次）氣血上限翻倍到 ${t.maxhp}、全屬性 ＋3！`, 'big'); }
     this.log(`${t.name} 受到 ${d} 傷害${absorbed ? `（護體擋下 ${absorbed}）` : ''}。`, t.side === 'ally' ? 'hurt' : 'dmg');
     this.onEvent('hurt', { u: t, d, crit: false });
     if (t.st.反彈 && u !== t && !o.reflect) { const r = Math.round(d * 0.5); if (r) { this.log(`${t.name} 劍意反彈 ${r}！`, 'combo'); this.applyDamage(t, u, r, { flat: 1, reflect: 1 }); } }
@@ -1604,6 +1605,7 @@ class Battle {
     if (!t.isPlayer) t.xinBroke = true;
     if (t.isPlayer) { if (!this.xinBreak) { this.xinBreak = true; this.log('你心態崩了，腦中一片空白……天命輪盤開始轉動！', 'warn'); } return; }
     const tg = t.tags;
+    if (t.siegeRage) { t.xin = Math.round((t.xinMax || 100) * 0.6); t.xinBroke = false; ATTRS.forEach(k => t.a[k] += 2); t.rage = (t.rage || 0) + 1; this.log(`${t.name} 心境被罵崩，卻怒吼：「朝廷命官豈能投降！」越戰越勇，全屬性 ＋2！（第 ${t.rage} 次）`, 'big'); return; }
     if (t.finalBoss) { t.gone = 'surrender'; this.log(`${t.name} 心境崩潰，手中天書殘頁散落一地：「我……我竟輸給一張嘴……」跪地認輸！`, 'big'); this.onEvent('gone', { u: t }); return; }
     if (tg.includes('玻璃心')) { t.gone = 'fled'; this.log(`${t.name} 的玻璃心碎了一地，哭著跑走了！`, 'big'); this.onEvent('gone', { u: t }); return; }
     if (tg.includes('臉皮薄') || tg.includes('害羞')) { t.gone = 'fled'; this.log(`${t.name} 羞憤交加，掩面逃走！`, 'big'); }
@@ -2176,6 +2178,7 @@ function monthly() {
   if (typeof ecoMonthly === 'function') ecoMonthly();
   if (typeof worldMonthly === 'function') worldMonthly();
   if (typeof growthMonthly === 'function') growthMonthly();
+  if (typeof siegeMonthly === 'function') siegeMonthly();
   const on = []; originMonthly(on); govMonthly(on); extrasMonthly(on); on.forEach(t => P.newsQ.push(t));
   const sn = []; sectMonthly(sn); if (sn.length) P.newsQ.push({ title: `師門・${dateStr(P.t)}`, items: sn });
 }
@@ -2361,7 +2364,7 @@ function processQueue() {
   return false;
 }
 function runEvent(ev) {
-  if (storyEvent(ev) || homeEvent(ev) || sectEvent(ev) || endingsEvent(ev) || originEvent(ev) || govEvent(ev) || extrasEvent(ev) || (typeof festEvent2 === 'function' && festEvent2(ev)) || (typeof growthEvent === 'function' && growthEvent(ev))) return;
+  if (storyEvent(ev) || homeEvent(ev) || sectEvent(ev) || endingsEvent(ev) || originEvent(ev) || govEvent(ev) || extrasEvent(ev) || (typeof festEvent2 === 'function' && festEvent2(ev)) || (typeof growthEvent === 'function' && growthEvent(ev)) || (typeof siegeEvent === 'function' && siegeEvent(ev))) return;
   const back = () => { closeModal(); save(); showHub(); };
   if (ev.k === 'fest') {
     const close = knownNPCs(P).filter(id => P.npcs[id].alive && P.npcs[id].fav >= 20 && !npcData(P, id).child);
@@ -4347,7 +4350,7 @@ const GOV_NAMES = { 文: ['縣令', '知府', '尚書'], 捕: ['捕快', '捕頭
 const GOV_NEED = { 文: [0, 50, 150], 捕: [0, 60, 200] };
 const GOV_PAY = { 文: [50, 150, 400], 捕: [40, 120, 350] };
 const govTitle = () => (P.gov && P.gov.path ? GOV_NAMES[P.gov.path][P.gov.rank] : '');
-function addWanted(n, why) { ensureGov(P); P.wanted = Math.max(0, Math.min(5, P.wanted + n)); P.wantedK = mIndex(P.t); if (n > 0 && P.gov.path) { const t = govTitle(); P.gov.path = null; P.gov.rank = 0; P.gov.merit = 0; P.newsQ.push(`你${why ? '因' + why : ''}上了懸賞榜，${t}的官職被革了。`); } }
+function addWanted(n, why) { ensureGov(P); const w0 = P.wanted; P.wanted = Math.max(0, Math.min(10, P.wanted + n)); if (P.wanted >= 10 && w0 < 10 && typeof siegeWarn === 'function') siegeWarn(); P.wantedK = mIndex(P.t); if (n > 0 && P.gov.path) { const t = govTitle(); P.gov.path = null; P.gov.rank = 0; P.gov.merit = 0; P.newsQ.push(`你${why ? '因' + why : ''}上了懸賞榜，${t}的官職被革了。`); } }
 
 // ── 官府畫面
 function showGov() {
@@ -4469,7 +4472,7 @@ function govMonthly(news) {
   if (P.wanted > 0 && k - (P.wantedK || 0) >= 3) { P.wanted--; P.wantedK = k; news.push(`風頭過了，你的懸賞降到 ${P.wanted}。`); }
   if (P.jail) {
     P.jail.m--; if (P.jail.m <= 0) { P.jail = null; P.wanted = 0; lifeLog('刑滿出獄'); news.push('你刑滿出獄了，懸賞一筆勾銷。'); }
-  } else if (P.wanted && BIG_CITIES.includes(P.loc) && chance(P.wanted * 0.1)) P.eventQ.push({ k: 'arrest' });
+  } else if (P.wanted && BIG_CITIES.includes(P.loc) && chance(Math.min(0.5, P.wanted * 0.1))) P.eventQ.push({ k: 'arrest' });
 }
 function govEvent(ev) {
   if (ev.k !== 'arrest') return false; if (P.jail || !P.wanted) return true;
@@ -7526,7 +7529,7 @@ function assassinDo(id, p, c) {
   const f = window.arrive; if (typeof f !== 'function') return;
   window.arrive = function (...a) {
     try { const L = curLoc(); P.visited = P.visited || {}; P.visited[P.loc] = 1;
-      if (L.kind === 'pass') { const t = Math.min(20, P.silver); P.silver -= t; toast(`交了過關稅 ${t} 兩`); if (P.wanted && chance(P.wanted * 0.15)) P.eventQ.push({ k: 'arrest' }); }
+      if (L.kind === 'pass') { const t = Math.min(20, P.silver); P.silver -= t; toast(`交了過關稅 ${t} 兩`); if (P.wanted && chance(Math.min(0.6, P.wanted * 0.15))) P.eventQ.push({ k: 'arrest' }); }
     } catch (e) {}
     return f.apply(this, a);
   };
@@ -8183,7 +8186,7 @@ function growthMonthly() {
   if (myRank('武') <= 10 && chance(0.2)) P.eventQ.push({ k: 'rank', t: '挑戰' });
   if (P._beauty && chance(0.1)) P.eventQ.push({ k: 'rank', t: '採花' });
   if (myRank('富') <= 10 && chance(0.15)) P.eventQ.push({ k: 'rank', t: '借錢' });
-  if ((P.wanted || 0) && myRank('武') <= 10 && BIG_CITIES.includes(P.loc) && chance(P.wanted * 0.1)) P.eventQ.push({ k: 'arrest' });
+  if ((P.wanted || 0) && myRank('武') <= 10 && BIG_CITIES.includes(P.loc) && chance(Math.min(0.5, P.wanted * 0.1))) P.eventQ.push({ k: 'arrest' });
   // 王國使者
   P.envoy = chance(0.15) ? { c: pick(BIG_CITIES), m: M } : null; if (P.envoy) news.push(`遠方王國的使者抵達${P.envoy.c}，聽說要大量採購兵器。`);
   if (news.length) P.newsQ.push({ title: `江湖動態・${dateStr(P.t)}`, items: news });
@@ -8254,6 +8257,57 @@ function xqAuto() { closeModal(); fateWheel('象棋', '悟性', r => { XQ.over =
   const f = window.showSchool; if (typeof f !== 'function') return;
   window.showSchool = function (...a) { const r = f.apply(this, a); try { const used = P.life.once && P.life.once.xq === xunKey(); const c = document.querySelector('#modal .col'); if (c) c.insertAdjacentHTML('beforeend', `<button class="btn" ${used ? 'disabled' : ''} onclick="xqStart()">下棋（象棋）${used ? '・本旬已下' : ''}</button>`); } catch (e) {} return r; };
 })();
+
+;
+// ═════════ 懸賞滿 10：朝廷圍剿（2026-12-01）═════════
+function siegeWarn() { P.siege = { at: mIndex(P.t) + 1 }; P.newsQ.push(`朝廷震怒！懸賞十級的欽犯${P.name}罪大惡極，兵部發兵，下個月初大軍圍剿！`); jlog('大事', '懸賞滿十級，朝廷發兵圍剿'); try { toast('懸賞滿十級！朝廷下個月初發兵圍剿你'); } catch (e) {} }
+function siegeMonthly() { if (P.wanted >= 10 && P.siege && mIndex(P.t) >= P.siege.at && !P.eventQ.some(e => e.k === 'siege')) P.eventQ.unshift({ k: 'siege' }); }
+const SIEGE_T = ['巡捕', '捕快', '衙役', '官兵', '校尉', '都尉', '偏將', '參將', '副將', '大將軍'];
+function siegeEvent(ev) {
+  if (ev.k !== 'siege') return false;
+  P.siege = Object.assign(P.siege || {}, { wave: 1 });
+  modal(`<h2 class="brush">大軍圍剿</h2><p>城外號角連天，旌旗蔽日。朝廷大軍把你團團圍住：「欽犯${esc(P.name)}，束手就擒！」</p><p class="muted">連打 10 場，一場比一場強，中間不回血（可以用藥、調息）。官兵心境崩了不會投降，反而越戰越勇；最後的大將軍要打趴 10 次，每次站起來氣血上限翻倍。<br>贏：懸賞歸零、大筆賞銀、稱號「殺破朝廷」。輸：武功被廢（所有招式熟練度歸入門）、屬性減半、留下傷殘。</p><button class="btn red" onclick="closeModal();siegeWave()">迎戰</button>`);
+  return true;
+}
+function siegeWave() {
+  const k = P.siege.wave, lv = P.lv + Math.floor(k / 2) + 1;
+  const n = Math.min(5, 2 + Math.floor(k / 3)); const es = [];
+  for (let i = 0; i < n; i++) {
+    const lead = i === 0, tier = k === 10 && lead ? '掌門' : lead && k >= 4 ? '長老' : k >= 7 ? '長老' : '弟子';
+    const e = scaleTo(makeEnemy('少林', tier), lv + (lead ? 2 : 0), Math.round((lead ? 120 : 50) * (1 + k * 0.15) + P.lv * 9));
+    e.name = `${lead ? SIEGE_T[k - 1] : k >= 7 ? '親兵' : '官兵'}・${e.name.split('・').pop()}`; e.sect = '官府'; e.siegeRage = 1;
+    if (k === 10 && lead) { e.name = `大將軍・${e.name.split('・').pop()}`; e.reviveLeft = 9; e.isBoss = 1; }
+    es.push(e);
+  }
+  startBattle({ meet: '團戰', enemies: es, allies: typeof teamAllies === 'function' ? teamAllies(3) : [], mode: '一般', canFlee: false, title: `朝廷圍剿・第 ${k} 場${k === 10 ? '（大將軍）' : ''}`, field: k === 10 ? '山門廣場' : '官道', bg: '城街', enemiesInfo: info(es), next: r => {
+    if (r !== 'win') return siegeLose(k);
+    if (k >= 10) return siegeWin();
+    P.siege.wave = k + 1; save(); siegeBreak();
+  } });
+}
+function siegeBreak() {
+  const k = P.siege.wave;
+  const heals = Object.entries(P.items || {}).filter(([n, c]) => c > 0 && CARDS[n] && (CARDS[n].heal || CARDS[n].fx.xinHeal));
+  modal(`<h2 class="brush">喘口氣・下一場第 ${k} 場</h2><p>氣血 <b>${P.hp}/${P.maxhp}</b>　心境 <b>${P.xin}/${xinMax(P)}</b>　行動點 ${P.t.ap}</p>
+   <div class="col" style="gap:6px">${heals.map(([n, c]) => `<button class="btn small" onclick="siegeUse('${n}')">用【${n}】（剩 ${c}）</button>`).join('') || '<p class="muted">身上沒有療傷藥。</p>'}
+   <button class="btn small" ${P.t.ap < 1 ? 'disabled' : ''} onclick="siegeRest()">調息（1 點：氣血 ＋30、心境 ＋5）</button></div>
+   <button class="btn red" style="margin-top:8px" onclick="closeModal();siegeWave()">下一場</button>`);
+}
+function siegeUse(n) { const c = CARDS[n]; if (!(P.items[n] > 0)) return; P.items[n]--; const h = Math.max(30, (c.heal || 0) * 2), x = c.fx.xinHeal ? c.fx.xinHeal * 2 : 10; P.hp = Math.min(P.maxhp, P.hp + h); P.xin = Math.min(xinMax(P), P.xin + x); save(); toast(`用了【${n}】：氣血 ＋${h}、心境 ＋${x}`); siegeBreak(); }
+function siegeRest() { if (P.t.ap < 1) return; P.t.ap--; P.hp = Math.min(P.maxhp, P.hp + 30); P.xin = Math.min(xinMax(P), P.xin + 5); save(); siegeBreak(); }
+function siegeWin() {
+  const g = 5000 + P.lv * 100; P.silver += g; P.wanted = 0; P.siege = null; P.titles = P.titles || []; if (!P.titles.includes('殺破朝廷')) P.titles.push('殺破朝廷');
+  P.newsQ.push(`驚天大事！${P.name}一人殺退朝廷十路大軍，大將軍十度倒地，朝廷只好撤銷通緝！`); jlog('大事', '擊退朝廷圍剿，懸賞歸零'); save();
+  modal(`<h2 class="brush">殺破朝廷</h2><p>大將軍第十次倒下，再也爬不起來。殘兵丟盔棄甲而逃，朝廷只好撤銷你的通緝。</p><p>懸賞歸零、賞銀 ${g} 兩（從官兵身上搜來的）、稱號「殺破朝廷」。</p><button class="btn red" onclick="closeModal();showHub()">仰天長嘯</button>`);
+}
+function siegeLose(k) {
+  Object.keys(P.mastery || {}).forEach(n => P.mastery[n] = 0);
+  ATTRS.forEach(a => P.a[a] = Math.max(1, Math.ceil(P.a[a] / 2)));
+  const inj = []; for (let i = 0; i < 2; i++) { const n = typeof injAdd === 'function' ? injAdd() : null; if (n) inj.push(n); }
+  P.wanted = 0; P.siege = null; P.hp = Math.max(1, Math.round(P.maxhp * 0.3));
+  P.newsQ.push(`欽犯${P.name}在第 ${k} 場被朝廷大軍擒獲，被當眾廢去武功。`); jlog('大事', `被朝廷圍剿擒獲，武功被廢${inj.length ? '，留下' + inj.join('、') : ''}`); save();
+  modal(`<h2 class="brush">武功被廢</h2><p>你在第 ${k} 場力竭倒地。官兵用鐵鍊鎖住你的琵琶骨，當眾廢去你的武功。</p><p>所有招式熟練度歸「入門」、全屬性減半${inj.length ? `、留下傷殘：${inj.join('、')}` : ''}。朝廷認定你已成廢人，撤銷通緝。</p><button class="btn" onclick="closeModal();showHub()">……從頭來過</button>`);
+}
 
 ;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
