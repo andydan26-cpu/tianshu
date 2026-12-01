@@ -8395,6 +8395,34 @@ function smashDefend(c, t) {
   const e = window.siegeEvent; window.siegeEvent = function (ev) { return (e && e.apply(this, arguments)) || smashEvent(ev); };
 })();
 
+// ───────── 團戰隨扈：打倒休養一個月 ─────────
+function allyResting(id) { return !!(P.allyRest && P.allyRest[id] > mIndex(P.t)); }
+function teamAllies(n) {
+  const M = mIndex(P.t); ensureP2(P); let rested = 0;
+  const al = [];
+  P.party.filter(id => P.npcs[id] && P.npcs[id].alive).forEach(id => { if (allyResting(id)) { rested++; return; } if (al.length < n) al.push(npcUnit(P, id)); });
+  if (P.home && H()) H().ds.filter(d => !d.hurt && !d.spy).sort((a, b) => b.lv - a.lv).forEach(d => {
+    if (d.restM > M) { rested++; return; } if (al.length < n) { const u = dUnit(d); u.dRef = d.name; al.push(u); }
+  });
+  if (al.length < n && typeof inSect === 'function' && inSect() && ((P.rank || 0) >= 2 || rested)) {
+    while (al.length < n) { const a = makeAlly(P.sect, (P.rank || 0) >= 4 ? P.lv + 2 : P.lv); a.name = `${P.sect}${(P.rank || 0) >= 4 ? '長老' : '同門'}・${rname()}`; a.filler = 1; al.push(a); }
+  }
+  return al;
+}
+(function () {
+  const f = window.afterBattleSocial; if (typeof f !== 'function') return;
+  window.afterBattleSocial = function (B) {
+    const out = f.apply(this, arguments) || '', M = mIndex(P.t), lines = [];
+    if (B.mode !== '生死' || B.result !== 'lose') (B.allies || []).forEach(u => {
+      if (u.isPlayer || u.filler || u.summon || !(u.hp <= 0 || u.dead || u.gone)) return;
+      if (u.npcId && P.npcs[u.npcId] && P.npcs[u.npcId].alive) { P.allyRest = P.allyRest || {}; P.allyRest[u.npcId] = M + 1; lines.push(`【${u.name}】被打倒了，要休養一個月才能再上場。`); }
+      else if (u.dRef && P.home && H()) { const d = H().ds.find(x => x.name === u.dRef); if (d) { d.restM = M + 1; lines.push(`弟子【${u.name}】被打倒了，要休養一個月才能再上場。`); } }
+    });
+    if (!lines.length) return out;
+    save(); return out + `<div class="muted" style="margin-top:4px">${lines.join('<br>')}</div>`;
+  };
+})();
+
 ;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
 // 全部用 Web Audio 即時合成，不帶任何音檔
