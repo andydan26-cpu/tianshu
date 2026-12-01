@@ -7739,6 +7739,28 @@ function countdowns() {
   };
 })();
 
+// ───────── 秘境怪物、路上妖獸隨時間變強（每過一年 ＋1 級；已通關的秘境不再變強；獎勵跟著變多）─────────
+function monsterYears() { return Math.max(0, (P.t.y || 1) - 1); }
+(function () {
+  const f = window.startBattle; if (typeof f !== 'function') return;
+  window.startBattle = function (o, ...a) {
+    try {
+      const yr = monsterYears();
+      if (o && o.enemies && yr > 0) {
+        const inRealm = !!(o.realm || P.realm), rn = (P.realm && P.realm.name) || P.loc;
+        const cleared = inRealm && P.realmClear && P.realmClear[rn];
+        let n = 0;
+        o.enemies.forEach(e => {
+          const monster = !!e.spk || e.kind === '妖';
+          if ((inRealm && !cleared) || (!inRealm && monster && !o.realm)) { scaleTo(e, e.lv + yr, Math.round(e.maxhp * (1 + 0.08 * yr))); n++; }
+        });
+        if (n) { const m = 1 + 0.1 * yr; o.expMult = (o.expMult || 1) * m; o.silverMult = (o.silverMult ?? 1) * m; if (o.enemiesInfo) o.enemiesInfo = info(o.enemies); }
+      }
+    } catch (e) {}
+    return f.call(this, o, ...a);
+  };
+})();
+
 ;
 // ═════════ 第二十階段（上）：隱世高人、彩蛋客串、節日補齊、夜晚（2026-11-28）═════════
 function ensureHm(p) { if (!p) return; p.hm = p.hm || {}; }
