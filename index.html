@@ -8310,6 +8310,83 @@ function siegeLose(k) {
 }
 
 ;
+// ───────── 砸場子：禁入與奪場 ─────────
+const SMASH_FEE = { 賭坊: 600, 青樓: 500, 比武場: 400 };
+function smashSt(c, t) { P.smash = P.smash || {}; P.smash[c] = P.smash[c] || {}; return P.smash[c][t] = P.smash[c][t] || { n: 0, own: 0 }; }
+function smashBanned(t) { const s = P.smash && P.smash[P.loc] && P.smash[P.loc][t]; return !!(s && s.n > 0 && !s.own); }
+function smashGate(t, go) {
+  if (!smashBanned(t)) return go();
+  const s = smashSt(P.loc, t);
+  modal(`<h2 class="brush">${t}・閉門謝客</h2><p>夥計遠遠看到你，「砰」地把門關上：「又是你！老闆說了，${P.loc}${t}這輩子都不做你的生意！」</p><p class="muted">你已經砸了這裡 ${s.n} 次，砸滿 10 次場子就歸你。（鬧事 → 砸場子）</p><button class="btn" onclick="closeModal();showHub()">哼</button>`);
+}
+['showCasino', 'showQL', 'showDuel'].forEach((fn, i) => { const t = ['賭坊', '青樓', '比武場'][i], f = window[fn]; if (typeof f !== 'function') return; window[fn] = function () { const a = arguments; return smashGate(t, () => f.apply(this, a)); }; });
+
+function riotSmash() {
+  modal(`<h2 class="brush">砸哪裡？</h2><p class="muted">砸過一次就永久不讓你進門；同一間可以一直砸，越砸越難，砸滿 10 次場子歸你。</p><div class="col" style="gap:6px">${['賭坊', '青樓', '比武場'].map(t => { const s = smashSt(P.loc, t); return s.own ? `<button class="btn" disabled>${t}・已經是你的場子</button>` : `<button class="btn" onclick="riotSmashGo('${t}')">${t}${s.n ? `（已砸 ${s.n}/10）` : ''}</button>`; }).join('')}</div><button class="btn ghost" style="margin-top:8px" onclick="showRiot()">返回</button>`);
+}
+function smashEnemies(t, n) {
+  const k = n, cnt = Math.min(5, 3 + Math.floor(k / 3)), lv = P.lv + Math.floor(k / 2), mul = 1 + 0.15 * k;
+  return Array.from({ length: cnt }, (_, i) => {
+    const lead = i === 0;
+    if (lead && k >= 4) { const e = scaleTo(makeEnemy(pick(SECTS), '長老'), lv + 2, Math.round((110 + P.lv * 10) * mul)); e.name = `${t}請來的高手・${e.name.split('・').pop()}`; return e; }
+    const e = scaleTo(makeEnemy('山賊', '山賊'), lv + (lead ? 1 : 0), Math.round(((lead ? 80 : 40) + P.lv * 8) * mul)); e.name = lead ? `${t}打手頭` : `${t}打手`; return e;
+  });
+}
+function smashLoot(t) {
+  const pool = cardList(c => isItem(c) && ['良', '精'].includes(c.r) && !c.fx.locked);
+  if (!pool.length) return '';
+  const n = pick(pool).n; P.items[n] = (P.items[n] || 0) + 1; return n;
+}
+function riotSmashGo(t) {
+  if (!needAP()) return; if (!lifeOnce('smash' + P.loc)) return toast('這一旬砸過了'); spendAP(1); closeModal();
+  const c = P.loc, s = smashSt(c, t), es = smashEnemies(t, s.n);
+  startBattle({ meet: '團戰', enemies: es, allies: typeof teamAllies === 'function' ? teamAllies(2) : [], mode: '一般', title: `砸${c}${t}（第 ${s.n + 1} 次）`, field: t === '比武場' ? '紅樓擂台' : '客棧', enemiesInfo: info(es), next: r => {
+    if (r !== 'win') { toast('砸場失敗，這次不算'); return showHub(); }
+    s.n++;
+    const g = Math.round((300 + P.lv * 30) * (1 + 0.2 * (s.n - 1))); P.silver += g;
+    P.xie = (P.xie || 0) + 2; P.a.魅力 += 1; addWanted(1, `砸${t}`);
+    const lines = [`老闆跪著奉上 <b>${g}</b> 兩。`, '邪 ＋2、魅力 ＋1、懸賞 ＋1。'];
+    let cd = '';
+    if (Math.random() < 0.5) { const pool = cardList(x => ['良', '精'].includes(x.r) && !isItem(x) && !x.fx.locked && !x.fx.school && (x.src === '通用' || SECTS.includes(x.src))); if (pool.length) { cd = pick(pool).n; learnOrMastery(cd); lines.push(`打手頭的招式被你偷學了：【${cd}】`); } }
+    if (Math.random() < 0.3) { const it = smashLoot(t); if (it) lines.push(`順手搶走櫃上的寶貝：【${it}】`); }
+    P.newsQ.push(`${P.name}第 ${s.n} 次大鬧${c}${t}，打手被打得滿地找牙！`);
+    jlog('江湖', `第 ${s.n} 次砸了${c}${t}`);
+    let head = `${t}被你砸得稀巴爛`;
+    if (s.n >= 10) {
+      s.own = 1; const ttl = `${c}${t}一霸`; P.titles = P.titles || []; if (!P.titles.includes(ttl)) P.titles.push(ttl);
+      P.newsQ.push(`${c}${t}老闆終於撐不住，把場子讓給了${P.name}！從此${P.name}人稱「${ttl}」。`); jlog('大事', `奪下${c}${t}`);
+      head = `${c}${t}歸你了！`; lines.push(`老闆捧上地契：「大爺……這場子以後是您的。」得到稱號「${ttl}」，每月收保護費 ${SMASH_FEE[t]}＋等級×10 兩。`);
+    } else lines.push(`這裡以後不讓你進門了。已砸 ${s.n}/10 次。`);
+    save();
+    modal(`<h2 class="brush">${head}</h2>${lines.map(x => `<p>${x}</p>`).join('')}${cd ? cardHTML(cd) : ''}<button class="btn" style="margin-top:8px" onclick="closeModal();showHub()">走人</button>`);
+  } });
+}
+function smashOwned() { const r = []; Object.keys(P.smash || {}).forEach(c => Object.keys(P.smash[c]).forEach(t => { if (P.smash[c][t].own) r.push([c, t]); })); return r; }
+function smashMonthly() {
+  const own = smashOwned(); if (!own.length) return;
+  let sum = 0; own.forEach(([c, t]) => { sum += SMASH_FEE[t] + P.lv * 10; });
+  P.silver += sum; P.newsQ.push(`各處場子送來保護費，共 ${sum} 兩。`);
+  own.forEach(([c, t]) => { if (Math.random() < 0.1 && !P.eventQ.some(e => e.k === 'smashBack')) P.eventQ.push({ k: 'smashBack', c, t }); });
+}
+function smashEvent(ev) {
+  if (ev.k !== 'smashBack') return false;
+  const { c, t } = ev, s = smashSt(c, t); if (!s.own) return true;
+  modal(`<h2 class="brush">${c}${t}出事了</h2><p>原老闆帶著一群高手殺回來，要把${c}${t}搶回去！</p><button class="btn red" onclick="closeModal();smashDefend('${c}','${t}')">迎戰</button>`);
+  return true;
+}
+function smashDefend(c, t) {
+  const s = smashSt(c, t), es = smashEnemies(t, 10);
+  startBattle({ meet: '團戰', enemies: es, allies: typeof teamAllies === 'function' ? teamAllies(2) : [], mode: '一般', title: `保住${c}${t}`, field: t === '比武場' ? '紅樓擂台' : '客棧', enemiesInfo: info(es), next: r => {
+    if (r === 'win') { const g = 500 + P.lv * 30; P.silver += g; save(); modal(`<h2 class="brush">場子保住了</h2><p>原老闆的人被你打跑，還留下 ${g} 兩賠罪。</p><button class="btn" onclick="closeModal();showHub()">好</button>`); }
+    else { s.own = 0; s.n = 5; P.newsQ.push(`${c}${t}被原老闆搶回去了。`); jlog('江湖', `${c}${t}被搶回`); save(); modal(`<h2 class="brush">場子丟了</h2><p>${c}${t}被原老闆搶回去，又不讓你進門了。砸場次數退回 5 次，再砸 5 次才能拿回來。</p><button class="btn" onclick="closeModal();showHub()">可惡</button>`); }
+  } });
+}
+(function () {
+  const m = window.siegeMonthly; window.siegeMonthly = function () { if (m) m.apply(this, arguments); smashMonthly(); };
+  const e = window.siegeEvent; window.siegeEvent = function (ev) { return (e && e.apply(this, arguments)) || smashEvent(ev); };
+})();
+
+;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
 // 全部用 Web Audio 即時合成，不帶任何音檔
 let AC = null, MASTER = null, SFXG = null, BGMG = null, NOISE = null, BGM_WANT = 'city', BGM_CUR = null, BGM_T = 0, BGM_STEP = 0, BGM_TIMER = null;
