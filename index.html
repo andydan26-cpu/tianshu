@@ -2576,7 +2576,7 @@ function showGate() {
   if (s === '峨嵋' && P.gender === '男' && !mine) places.push(['女裝潛入', '妝', '魅力 18 以上可扮成女弟子混進去偷學（每月一次，1 點）。被識破要挨打。', 'emeiSneak()']);
   if (LAB[s]) places.push([LAB[s].name, s === '唐門' ? '鏢' : '毒', `${s === '唐門' ? '做暗器（礦石＋銀兩）' : '煉毒藥（藥材＋銀兩）'}。${labAccess(s) ? '' : `限${s}弟子，或穿${s}門派服裝冒充。`}`, `showLab('${s}')`]);
   if (!mine) places.push(['易容潛入', '潛', '混進去偷學或摸點錢（1 行動點，天命輪盤・身法）。', `spyIn('${s}')`]);
-  if (!mine && P.gu && P.gu.tier >= 2) places.push(['下蠱', '蠱', P.gu.ctrl[s] ? '掌門已在你掌控中。' : `用${GU_N[P.gu.tier]}控制掌門（1 行動點）。`, `guPlant('${s}')`]);
+  if (!mine && P.gu && P.gu.tier >= 2) places.push(['下蠱', '蠱', P.gu.ctrl[s] ? '掌門已在你掌控中。' : P.gu.caught && P.gu.caught[s] === mIndex(P.t) ? '這個月被抓包過，戒備森嚴，下個月才能再下。' : `用${GU_N[P.gu.tier]}控制掌門（1 行動點；平以下被抓包、全派圍攻）。`, `guPlant('${s}')`]);
   if (!mine) places.push(['攻山門', '攻', `闖五關打進${s}，每關 1 點，最後一關生死戰。${P.cleared[s] ? `（已破 ${P.cleared[s]} 次）` : ''}`, `siegeAsk('${s}')`]);
   places.push(['江湖人物', '人', peopleDesc(), 'showPeople()']);
   places.push(['出城', '圖', '回到大地圖。', 'showMap()']);
@@ -4663,10 +4663,11 @@ function guRaise() {
 function buyBugs() { if (P.silver < 50) return toast('5 隻毒蟲 50 兩'); P.silver -= 50; P.bugs += 5; save(); toast(`毒蟲 ${P.bugs} 隻`); showAlchemy(); }
 function guPlant(s) {
   ensureExtras(P); const G = P.gu; if (G.tier < 2) return toast('蠱至少要精品'); if (G.ctrl[s]) return toast(`${s}掌門已經被你控制了`);
+  G.caught = G.caught || {}; if (G.caught[s] === mIndex(P.t)) return toast(`${s}這個月已經抓到你下蠱，戒備森嚴，下個月再說`);
   if (P.t.ap < 1) return toast('行動點不夠'); spendAP(1);
   fateWheel(`對${s}掌門下蠱`, '身法', r => {
     if (r >= 3) { /* 吉、大吉才得手；平以下一律被抓包、全派圍攻 */ G.ctrl[s] = 1; lifeLog(`對${s}掌門下蠱得手`); save(); modal(`<h2 class="brush">得手</h2><p>${s}掌門喝下那杯茶，眼神慢慢渙散：「……主人。」從此${s}每月進貢 100 兩，也不會再找你麻煩。（已控制 ${Object.keys(G.ctrl).length} 位掌門）</p><button class="btn" onclick="closeModal();showGate()">好</button>`); }
-    else { P.xie += 5; addWanted(1, '下蠱'); const es = [makeEnemy(s, '掌門'), makeEnemy(s, '長老'), makeEnemy(s, '長老'), makeEnemy(s, '弟子'), makeEnemy(s, '弟子')]; es.forEach((e, i) => scaleTo(e, P.lv + (i === 0 ? 3 : i < 3 ? 2 : 1), (i === 0 ? 160 : i < 3 ? 100 : 45) + P.lv * 9));
+    else { P.xie += 5; addWanted(1, '下蠱'); G.caught = G.caught || {}; G.caught[s] = mIndex(P.t); const es = [makeEnemy(s, '掌門'), makeEnemy(s, '長老'), makeEnemy(s, '長老'), makeEnemy(s, '弟子'), makeEnemy(s, '弟子')]; es.forEach((e, i) => scaleTo(e, P.lv + (i === 0 ? 3 : i < 3 ? 2 : 1), (i === 0 ? 160 : i < 3 ? 100 : 45) + P.lv * 9));
       modal(`<h2 class="brush">被抓包了！</h2><p>掌門把茶潑在地上，蠱蟲在地上扭動：「好大的膽子，敢對本座下蠱！」鐘聲大作，${s}上下全派出動，把你團團圍住！邪 ＋5、懸賞 ＋1。</p><button class="btn red" id="gp">殺出重圍</button>`); $('#gp').onclick = () => { closeModal(); startBattle({ meet: '團戰', enemies: es, mode: '一般', title: `${s}全派圍攻`, enemiesInfo: info(es), allies: teamAllies(2), next: () => showHub() }); }; save(); }
   });
 }
