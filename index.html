@@ -8428,13 +8428,15 @@ function teamAllies(n) {
 })();
 
 // ───────── 藏經閣研讀與走火入魔 ─────────
+function zhLv() { const z = P.zhfm; if (!z) return 0; if (!z.hist) { z.hist = [{ wu: z.wu || 0, gen: z.gen || 0 }]; } return z.hist.length; }
+function zhTxt() { const n = zhLv(); return `第 ${n} 層：每場戰鬥開場就入魔、每回合氣血 −${2 * n}、心境上限 −${20 * n}、悟性 −${P.zhfm.hist.reduce((a, h) => a + h.wu, 0)}、根骨 −${P.zhfm.hist.reduce((a, h) => a + h.gen, 0)}`; }
 const STUDY_COST = { 凡: 1000, 良: 2000, 精: 5000, 絕: 10000, 神: 30000 };
 function studyRisk() { return Math.max(3, 15 - Math.floor((P.a.悟性 || 0) / 10) * 2); }
 function showStudy() {
   const ns = Object.keys(P.coll || {}).filter(n => P.coll[n] > 0 && CARDS[n] && !isItem(CARDS[n]) && masteryStage(P.mastery[n]).s < 3);
   ns.sort((a, b) => (STUDY_COST[CARDS[b].r] || 0) - (STUDY_COST[CARDS[a].r] || 0));
   modal(`<h2 class="brush">藏經閣・研讀秘笈</h2><p class="muted">花錢借閱高樓秘本，選一招研讀，熟練度大增（悟性越高加越多）。每次研讀有 <b>${studyRisk()}%</b> 機率走火入魔（悟性每 10 點降 2%，最低 3%）。身上 ${P.silver} 兩。</p>
-   ${P.zhfm ? '<p style="color:var(--red)">你已走火入魔：每場戰鬥開場就入魔、每回合氣血 −2、心境上限 −20、悟性與根骨 −5。可到藥王谷求清心普善丹。</p>' : ''}
+    ${P.zhfm ? `<p style="color:var(--red)">你已走火入魔（${zhTxt()}）。可到藥王谷求清心普善丹，每顆化解一層。</p>` : ''}
    <div class="col" style="gap:6px;max-height:none">${ns.map(n => { const c = STUDY_COST[CARDS[n].r] || 100, st = masteryStage(P.mastery[n]); return `<button class="btn" ${P.silver < c ? 'disabled' : ''} onclick="studyGo('${n}')">${n}（${CARDS[n].r}・${STAGE_NAMES[st.s]} ${st.rest}/${st.need}）— ${c} 兩</button>`; }).join('') || '<p>沒有可以研讀的招式（都已化境）。</p>'}</div>
    <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
 }
@@ -8444,12 +8446,12 @@ function studyGo(n) {
   if (masteryStage(P.mastery[n] || 0).s >= 3) return toast('已達化境');
   const before = P.mastery[n] || 0, msg = gainMastery(P, n, 100), got = (P.mastery[n] || 0) - before;
   let out = `研讀【${n}】，熟練度 ＋${got}。${msg ? msg + '！' : ''}`;
-  if (!P.zhfm && Math.random() * 100 < studyRisk()) {
-    P.zhfm = { wu: Math.min(5, P.a.悟性 - 1), gen: Math.min(5, P.a.根骨 - 1) };
-    P.a.悟性 -= P.zhfm.wu; P.a.根骨 -= P.zhfm.gen; P.xinBonus = (P.xinBonus || 0) - 20;
-    P.xin = Math.min(P.xin, xinMax(P)); jlog('大事', `研讀【${n}】時走火入魔`);
+  if (Math.random() * 100 < studyRisk()) {
+    zhLv(); P.zhfm = P.zhfm || { hist: [] }; const h = { wu: Math.max(0, Math.min(5, P.a.悟性 - 1)), gen: Math.max(0, Math.min(5, P.a.根骨 - 1)) };
+    P.zhfm.hist.push(h); P.a.悟性 -= h.wu; P.a.根骨 -= h.gen; P.xinBonus = (P.xinBonus || 0) - 20;
+    P.xin = Math.min(P.xin, xinMax(P)); jlog('大事', `研讀【${n}】時走火入魔（第 ${zhLv()} 層）`);
     save();
-    return modal(`<h2 class="brush" style="color:var(--red)">走火入魔！</h2><p>${out}</p><p>讀到一半氣血逆行，眼前一黑，一口血噴在秘笈上……你走火入魔了！</p><p>永久效果：每場戰鬥開場就入魔（傷害 ×2、25% 出招亂飛）、每回合氣血 −2、心境上限 −20、悟性 −${P.zhfm.wu}、根骨 −${P.zhfm.gen}。</p><p class="muted">藥王谷可用清心普善丹（雪蓮×2、千年靈芝×1、天山冰蠶×1＋1000 兩）化解。</p><button class="btn" onclick="closeModal();showShop()">知道了</button>`);
+    return modal(`<h2 class="brush" style="color:var(--red)">走火入魔！</h2><p>${out}</p><p>讀到一半氣血逆行，眼前一黑，一口血噴在秘笈上……${zhLv() > 1 ? '舊傷未癒又添新創，' : ''}你走火入魔了！</p><p>永久效果累加到${zhTxt()}。</p><p class="muted">藥王谷可用清心普善丹（雪蓮×2、千年靈芝×1、天山冰蠶×1＋1000 兩）化解，每顆化解一層。</p><button class="btn" onclick="closeModal();showShop()">知道了</button>`);
   }
   save(); toast(out); showShop();
 }
@@ -8458,8 +8460,8 @@ const ZHFM_RX = { 雪蓮: 2, 千年靈芝: 1, 天山冰蠶: 1 };
 function zhfmOk() { P.mats = P.mats || {}; return Object.entries(ZHFM_RX).every(([k, v]) => (P.mats[k] || 0) >= v) && P.silver >= 1000; }
 function zhfmCure() {
   if (!P.zhfm || !zhfmOk()) return; Object.entries(ZHFM_RX).forEach(([k, v]) => P.mats[k] -= v); P.silver -= 1000;
-  P.a.悟性 += P.zhfm.wu; P.a.根骨 += P.zhfm.gen; P.xinBonus = (P.xinBonus || 0) + 20; P.zhfm = null;
-  jlog('大事', '藥王以清心普善丹化解走火入魔'); save(); toast('走火入魔化解了！'); injCure();
+  zhLv(); const h = P.zhfm.hist.pop(); P.a.悟性 += h.wu; P.a.根骨 += h.gen; P.xinBonus = (P.xinBonus || 0) + 20; const left = P.zhfm.hist.length; if (!left) P.zhfm = null;
+  jlog('大事', `藥王以清心普善丹化解一層走火入魔（剩 ${left} 層）`); save(); toast(left ? `化解一層，還剩 ${left} 層走火入魔` : '走火入魔完全化解了！'); injCure();
 }
 (function () {
   const f = window.injCure; if (typeof f !== 'function') return;
@@ -8468,14 +8470,14 @@ function zhfmCure() {
     if (!P.zhfm) return; const box = document.querySelector('#modal .col'); if (!box) return;
     P.mats = P.mats || {};
     const t = Object.entries(ZHFM_RX).map(([k, v]) => `<span style="color:${(P.mats[k] || 0) >= v ? 'var(--jade)' : 'var(--red)'}">${k} ${P.mats[k] || 0}/${v}</span>`).join('、');
-    box.insertAdjacentHTML('afterbegin', `<div class="panel" style="padding:8px"><b>走火入魔</b>（開場入魔、每回合 −2 血、心境上限 −20、悟性 −${P.zhfm.wu}、根骨 −${P.zhfm.gen}）→ 需【清心普善丹】：${t}＋1000 兩<br><button class="btn small" style="margin-top:6px" ${zhfmOk() ? '' : 'disabled'} onclick="zhfmCure()">煉藥化解</button></div>`);
+    box.insertAdjacentHTML('afterbegin', `<div class="panel" style="padding:8px"><b>走火入魔</b>（${zhTxt()}）→ 需【清心普善丹】：${t}＋1000 兩（每顆化解一層）<br><button class="btn small" style="margin-top:6px" ${zhfmOk() ? '' : 'disabled'} onclick="zhfmCure()">煉藥化解一層</button></div>`);
     const p = box.querySelector('p'); if (p && p.textContent === '你全好了。') p.remove();
   };
   const BP = Battle.prototype, ts = BP.turnStart;
   BP.turnStart = function (u) {
     if (u && u.isPlayer && typeof P !== 'undefined' && P.zhfm && u.hp > 0) {
       if (!u.st.入魔) { this.addSt(u, '入魔', 99); this.log('你體內真氣逆行，又走火入魔了！', 'warn'); }
-      u.hp = Math.max(1, u.hp - 2); this.log('走火入魔，氣血逆流 −2。', 'dim');
+      const d = 2 * zhLv(); u.hp = Math.max(1, u.hp - d); this.log(`走火入魔，氣血逆流 −${d}。`, 'dim');
     }
     return ts.apply(this, arguments);
   };
