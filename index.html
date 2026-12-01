@@ -7928,7 +7928,7 @@ function kronosFight() {
     if (n === '玉門關') add.push(['一命客', '命', '一命試煉：連打 5 場不回血（每年一次）。', 'yimingStart()']);
     const mn = P.hm.maonu; if (mn && mn.tgt === n && !mn.prog && !mn.done) add.push(['找貓', '貓', '找婆婆走失的三花貓（1 點，天命輪盤・身法）。', 'catSearch()']);
     if (['大理鎮', '長白天池'].includes(n)) add.push(['溫泉', '泉', '20 兩＋1 點：氣血全滿、心境 ＋30。', 'hotSpring()']);
-    if (L && L.kind === 'yaowang' && P.inj && P.inj.length) add.push(['治傷殘', '醫', `藥王治永久傷殘，每項 500 兩。（${P.inj.join('、')}）`, 'injCure()']);
+    if (L && L.kind === 'yaowang' && P.inj && P.inj.length) add.push(['治傷殘', '醫', `藥王治永久傷殘：湊齊對應藥材＋500 兩。（${P.inj.join('、')}）`, 'injCure()']);
     ps.splice(ps.length - 1, 0, ...add); return ps;
   };
 })();
@@ -8008,17 +8008,21 @@ function seclude() {
 function showMer() {
   ensureGrowth(P);
   const ss = MERIDIANS.map((m, i) => `<span class="mer ${P.mer.includes(i) ? 'on' : ''}">${m}<small>${merAttr(i)}</small></span>`).join('');
-  const injH = P.inj.length ? P.inj.map(n => `<div class="row" style="justify-content:space-between;align-items:center;margin:4px 0"><b>${n}</b>（${INJ[n][0]} −${INJ[n][1]}）${n !== '留疤' ? `<button class="btn small ghost" onclick="injMove('${n}')">轉移</button>` : ''}</div>`).join('') : '<p class="muted">沒有永久傷殘。</p>';
+  const injH = P.inj.length ? P.inj.map(n => `<div class="row" style="justify-content:space-between;align-items:center;margin:4px 0"><b>${n}</b>（${INJ[n][0]} −${INJ[n][1]}）${n === '內傷頑疾' ? `<button class="btn small ghost" onclick="injMove('${n}')">轉移</button>` : ''}</div>`).join('') : '<p class="muted">沒有永久傷殘。</p>';
   modal(`<h2 class="brush">經脈（${P.mer.length}/20）</h2><p class="muted">大城練武分頁「靜室閉關」打通；打贏戰鬥偶爾頓悟。任督二脈＝小周天${P.flags.xzt ? '（已通）' : ''}；全通＝大周天${P.flags.dzt ? '（已通）' : ''}。</p><div class="merbox">${ss}</div>
-   <h3 style="margin-top:10px">永久傷殘</h3>${injH}<p class="muted" style="font-size:13px">藥王谷可治（每項 500 兩）；內傷可轉給伴侶、徒弟或仇人。</p>
+   <h3 style="margin-top:10px">永久傷殘</h3>${injH}<p class="muted" style="font-size:13px">藥王谷可治，但要湊齊對應藥材＋500 兩；只有內傷頑疾能轉給伴侶、徒弟或仇人。</p>
    <button class="btn" style="margin-top:8px" onclick="closeModal()">關閉</button>`, { closable: 1 });
 }
 // 傷殘
 const INJ = { 斷臂: ['臂力', 5], 跛腳: ['身法', 5], 留疤: ['魅力', 5], 內傷頑疾: ['根骨', 3] };
 function injAdd() { const left = Object.keys(INJ).filter(k => !P.inj.includes(k)); if (!left.length) return null; const n = pick(left); P.inj.push(n); P.a[INJ[n][0]] = Math.max(1, P.a[INJ[n][0]] - INJ[n][1]); jlog('大事', `重傷留下${n}`); return n; }
 function injRemove(n) { const i = P.inj.indexOf(n); if (i < 0) return; P.inj.splice(i, 1); P.a[INJ[n][0]] += INJ[n][1]; }
+const INJ_RX = { 斷臂: ['黑玉斷續膏', { 人參: 2, 蛇膽: 2, 千年靈芝: 1 }], 跛腳: ['續筋接骨散', { 當歸: 3, 蛇膽: 2, 雪蓮: 1 }], 留疤: ['玉容生肌膏', { 七星草: 3, 雪蓮: 1 }], 內傷頑疾: ['九轉還魂丹', { 人參: 2, 雪蓮: 1, 千年靈芝: 1 }] };
+function injRxOk(n) { const m = INJ_RX[n][1]; P.mats = P.mats || {}; return Object.entries(m).every(([k, v]) => (P.mats[k] || 0) >= v) && P.silver >= 500; }
+function injRxTxt(n) { const m = INJ_RX[n][1]; P.mats = P.mats || {}; return Object.entries(m).map(([k, v]) => `<span style="color:${(P.mats[k] || 0) >= v ? 'var(--jade)' : 'var(--red)'}">${k} ${P.mats[k] || 0}/${v}</span>`).join('、'); }
+function injCureGo(n) { if (!injRxOk(n)) return; Object.entries(INJ_RX[n][1]).forEach(([k, v]) => P.mats[k] -= v); P.silver -= 500; injRemove(n); jlog('大事', `藥王用${INJ_RX[n][0]}治好了${n}`); save(); toast(`${n}治好了`); injCure(); }
 function injCure() {
-  modal(`<h2 class="brush">藥王治傷殘</h2><p>藥王捻著鬍子：「斷了的接回去，歪了的扳回來，每樣 500 兩。」</p><div class="col" style="gap:6px">${P.inj.map(n => `<button class="btn" ${P.silver < 500 ? 'disabled' : ''} onclick="P.silver-=500;injRemove('${n}');save();toast('${n}治好了');injCure()">治${n}（${INJ[n][0]} 回復 ${INJ[n][1]}）</button>`).join('') || '<p>你全好了。</p>'}</div><button class="btn ghost" style="margin-top:8px" onclick="closeModal();showHub()">離開</button>`, { closable: 1 });
+  modal(`<h2 class="brush">藥王治傷殘</h2><p>藥王捻著鬍子：「永久傷殘不是吃顆藥就好的。藥材你自己湊齊，老夫再收 500 兩診金，替你煉藥醫治。」</p><p class="muted">藥材在市集藥鋪買，精品以上（雪蓮、千年靈芝）只能在秘境找到。身上 ${P.silver} 兩。</p><div class="col" style="gap:8px">${P.inj.map(n => `<div class="panel" style="padding:8px"><b>${n}</b>（${INJ[n][0]} −${INJ[n][1]}）→ 需【${INJ_RX[n][0]}】：${injRxTxt(n)}＋500 兩<br><button class="btn small" style="margin-top:6px" ${injRxOk(n) ? '' : 'disabled'} onclick="injCureGo('${n}')">煉藥醫治</button></div>`).join('') || '<p>你全好了。</p>'}</div><button class="btn ghost" style="margin-top:8px" onclick="closeModal();showHub()">離開</button>`, { closable: 1 });
 }
 function injMove(n) {
   const mine = knownNPCs(P).filter(id => P.npcs[id].alive && ['伴侶', '徒弟'].includes(P.npcs[id].rel));
