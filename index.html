@@ -1605,7 +1605,16 @@ class Battle {
     if (!t.isPlayer) t.xinBroke = true;
     if (t.isPlayer) { if (!this.xinBreak) { this.xinBreak = true; this.log('你心態崩了，腦中一片空白……天命輪盤開始轉動！', 'warn'); } return; }
     const tg = t.tags;
-    if (t.siegeRage) { t.xin = Math.round((t.xinMax || 100) * 0.6); t.xinBroke = false; ATTRS.forEach(k => t.a[k] += 2); t.rage = (t.rage || 0) + 1; this.log(`${t.name} 心境被罵崩，卻怒吼：「朝廷命官豈能投降！」越戰越勇，全屬性 ＋2！（第 ${t.rage} 次）`, 'big'); return; }
+    if (t.siegeRage) {
+      t.xin = Math.round((t.xinMax || 100) * 0.6); t.xinBroke = false; ATTRS.forEach(k => t.a[k] += 2); t.rage = (t.rage || 0) + 1;
+      if (t.isBoss) { this.log(`${t.name} 心境被罵崩，卻面不改色：「本將軍征戰半生，這點口舌算什麼！」全屬性 ＋2！（第 ${t.rage} 次）`, 'big'); return; }
+      if (tg.includes('暴躁') || tg.includes('中二')) { t.rampage = (t.rampage || 0) + 1; this.addSt(t, '生氣', 99); this.addSt(t, '混亂', 2); this.log(`${t.name} 被罵到暴走，但軍令如山不肯退！全屬性 ＋2、生氣＋混亂。`, 'big'); }
+      else if (tg.includes('天然呆')) { t.daze = (t.daze || 0) + 1; t.dazeSkip = true; t.dazed = true; t.block = 0; t.noBlock = true; t.dmgTaken = 0.25 * t.daze; this.log(`${t.name} 腦袋當機發起呆來（發呆 ${t.daze} 層：攻擊 90% 失手、受傷 ＋${t.daze * 25}%），但軍令在身不肯走！全屬性 ＋2。`, 'fun'); }
+      else if (tg.includes('玻璃心') || tg.includes('臉皮薄') || tg.includes('害羞')) { this.addSt(t, '混亂', 2); this.log(`${t.name} 被罵哭了，邊哭邊打不肯退！全屬性 ＋2、混亂 2 回合。`, 'big'); }
+      else if (tg.includes('怕死') || tg.includes('謹慎')) { this.addSt(t, '昏睡', 1); this.log(`${t.name} 嚇得腿軟愣在原地，但怕軍法更甚於怕你！全屬性 ＋2、昏睡 1 回合。`, 'big'); }
+      else { this.addSt(t, '混亂', 1); this.log(`${t.name} 被罵到懷疑人生，咬牙怒吼：「朝廷命官豈能投降！」全屬性 ＋2、混亂 1 回合。`, 'big'); }
+      return;
+    }
     if (t.finalBoss) { t.gone = 'surrender'; this.log(`${t.name} 心境崩潰，手中天書殘頁散落一地：「我……我竟輸給一張嘴……」跪地認輸！`, 'big'); this.onEvent('gone', { u: t }); return; }
     if (tg.includes('玻璃心')) { t.gone = 'fled'; this.log(`${t.name} 的玻璃心碎了一地，哭著跑走了！`, 'big'); this.onEvent('gone', { u: t }); return; }
     if (tg.includes('臉皮薄') || tg.includes('害羞')) { t.gone = 'fled'; this.log(`${t.name} 羞憤交加，掩面逃走！`, 'big'); }
