@@ -8608,7 +8608,7 @@ const imgTag = (k, cls = 'petimg', h = 72) => (typeof ART_IMG !== 'undefined' &&
   window.artFor = function (u) {
     try { if (typeof ART_IMG !== 'undefined' && u && u.name && !u.isPlayer) { const n = u.name;
       if (ART_IMG['n_' + n]) return ART_IMG['n_' + n];   // 秘境頭目等專屬立繪優先於妖獸通用圖
-      const k = /^賞金獵人/.test(n) ? 'n_賞金獵人' : /兵靈/.test(n) ? 'n_兵靈' : /^(官兵|捕頭|監斬官)/.test(n) ? 'n_官兵' : /錢莊打手/.test(n) ? 'n_錢莊打手' : /採花/.test(n) ? 'n_採花大盜' : null;
+      const pre = String(n).split('・')[0].replace(/打手頭$/, '打手'), k = ART_IMG['n_' + pre] ? 'n_' + pre : /^賞金獵人/.test(n) ? 'n_賞金獵人' : /兵靈/.test(n) ? 'n_兵靈' : /^(官兵|捕頭|監斬官)/.test(n) ? 'n_官兵' : /錢莊打手/.test(n) ? 'n_錢莊打手' : /採花/.test(n) ? 'n_採花大盜' : null;
       if (k && ART_IMG[k]) return ART_IMG[k]; } } catch (e) {}
     return f(u);
   };
