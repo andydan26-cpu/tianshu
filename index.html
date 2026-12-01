@@ -8276,7 +8276,7 @@ function siegeWave() {
     const lead = i === 0, tier = k === 10 && lead ? '掌門' : lead && k >= 4 ? '長老' : k >= 7 ? '長老' : '弟子';
     const e = scaleTo(makeEnemy('少林', tier), lv + (lead ? 2 : 0), Math.round((lead ? 120 : 50) * (1 + k * 0.15) + P.lv * 9));
     e.name = `${lead ? SIEGE_T[k - 1] : k >= 7 ? '親兵' : '官兵'}・${e.name.split('・').pop()}`; e.sect = '官府'; e.siegeRage = 1;
-    if (k === 10 && lead) { e.name = `大將軍・${e.name.split('・').pop()}`; e.reviveLeft = 9; e.isBoss = 1; }
+    if (k === 10 && lead) { e.name = `大將軍・${e.name.split('・').pop()}`; e.reviveLeft = 9; e.isBoss = 1; e.maxhp = e.hp = 85; }
     es.push(e);
   }
   startBattle({ meet: '團戰', enemies: es, allies: typeof teamAllies === 'function' ? teamAllies(3) : [], mode: '一般', canFlee: false, title: `朝廷圍剿・第 ${k} 場${k === 10 ? '（大將軍）' : ''}`, field: k === 10 ? '山門廣場' : '官道', bg: '城街', enemiesInfo: info(es), next: r => {
