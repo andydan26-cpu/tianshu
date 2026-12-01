@@ -5378,7 +5378,6 @@ function showCity() {
     ['江湖人物', '人', peopleDesc(), 'showPeople()'],
     ['比武場', '比', '單挑比武，氣血剩三成認輸。1 行動點連打 3 場，沒打完離開就作廢。', 'showDuel()'],
     ['藏經閣', '經', `買秘笈（招式）。本城：${(LIB_SECTS[P.loc] || []).join('、')}＋通用；已開放到 ${libLevel() + 1} 樓。`, 'showShop()'],
-    ['研讀秘笈', '研', `在藏經閣花錢研讀已學的招式，熟練度大增；悟性低小心走火入魔。${P.zhfm ? '<b style="color:var(--red)">（你已走火入魔）</b>' : ''}`, 'showStudy()'],
     ['市場', '市', '買兵器（凡、良、精品，有傷害、屬性、詞條加成）和道具。', 'showMarket()'],
     ['練功房', '練', '1 點練 3 次，突破加屬性。', 'showTrain()'],
     ['書院', '書', '讀書加悟性；對對聯、猜燈謎、下棋、琴藝（每項每旬一次）。', 'showSchool()'],
@@ -5406,7 +5405,7 @@ function showCity() {
     ['出城', '圖', '到大地圖：其他大城、門派山門（拜師、攻山門）、秘境入口。路上可能遇到山賊野獸。', 'showMap()'],
   ];
   // 2026-11-24 地點分區：分頁顯示，出城永遠在最下面（歇息已移除，行動點用完自動到下一旬）
-  const ZONES = { 練武: ['比武場', '練功房', '靜室閉關', '藏經閣', '研讀秘笈', '書院', '調教九卷'], 市集: ['市場', '藥鋪', '鐵鋪', '車馬行', '裁縫鋪', '宅子', '房屋牙行', '現代發明'], 酒樓: ['客棧酒樓', '下廚', '茶館', '戲台', '青樓', '賭坊'], 人物: ['江湖人物', '江湖榜單', '丐幫情報', '官府', '鬧事', '竹林熊貓', '乞討'], 商業: ['商會', '錢莊', '商號'] };
+  const ZONES = { 練武: ['比武場', '練功房', '靜室閉關', '藏經閣', '書院', '調教九卷'], 市集: ['市場', '藥鋪', '鐵鋪', '車馬行', '裁縫鋪', '宅子', '房屋牙行', '現代發明'], 酒樓: ['客棧酒樓', '下廚', '茶館', '戲台', '青樓', '賭坊'], 人物: ['江湖人物', '江湖榜單', '丐幫情報', '官府', '鬧事', '竹林熊貓', '乞討'], 商業: ['商會', '錢莊', '商號'] };
   const zt = ZONES[P.cityTab] ? P.cityTab : '練武';
   const fixed = places.filter(p => ['歇息', '出城'].includes(p[0]));
   const shown = places.filter(p => (zt === '全部' ? !fixed.includes(p) : ZONES[zt].includes(p[0])));
@@ -8476,6 +8475,16 @@ function zhfmCure() {
       u.hp = Math.max(1, u.hp - 2); this.log('走火入魔，氣血逆流 −2。', 'dim');
     }
     return ts.apply(this, arguments);
+  };
+})();
+(function () {
+  const f = window.showShop; if (typeof f !== 'function') return;
+  window.showShop = function () {
+    const r = f.apply(this, arguments);
+    const h = document.querySelector('.screen > .row'); if (h && /藏經閣/.test(h.textContent) && !document.getElementById('studyBtn')) {
+      h.insertAdjacentHTML('afterend', `<div class="panel" style="margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>研讀秘笈</b><div class="muted" style="font-size:13px">花錢研讀已學的招式，熟練度大增；走火入魔機率 ${studyRisk()}%${P.zhfm ? '<b style="color:var(--red)">（你已走火入魔）</b>' : ''}</div></div><button class="btn" id="studyBtn" style="white-space:nowrap;flex:none" onclick="showStudy()">研讀</button></div>`);
+    }
+    return r;
   };
 })();
 
