@@ -8439,6 +8439,7 @@ function showStudy() {
    <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
 }
 function studyGo(n) {
+  window._studyLast = n;
   const c = STUDY_COST[CARDS[n].r] || 100; if (P.silver < c) return; P.silver -= c;
   if (masteryStage(P.mastery[n] || 0).s >= 3) return toast('已達化境');
   const before = P.mastery[n] || 0, msg = gainMastery(P, n, 100), got = (P.mastery[n] || 0) - before;
@@ -8479,18 +8480,19 @@ function zhfmCure() {
     return ts.apply(this, arguments);
   };
 })();
+function studyPick() { const v = document.getElementById('studySel'); if (v && v.value) studyGo(v.value); }
 (function () {
   const f = window.showShop; if (typeof f !== 'function') return;
   window.showShop = function () {
     const r = f.apply(this, arguments);
-    const fl = SHOP_F; if (fl === '絕' || fl === '神') {   // 4、5 樓原本的修練＝研讀，補上走火入魔提示
-      const h = document.querySelector('.screen > .row'); if (h && !document.getElementById('studyTip')) h.insertAdjacentHTML('afterend', `<p class="muted" id="studyTip">研讀有 <b>${studyRisk()}%</b> 機率走火入魔（悟性越高越低）。${P.zhfm ? '<b style="color:var(--red)">你已走火入魔。</b>' : ''}</p>`);
-      return r;
-    }
-    const tabs = document.querySelector('.screen .row[style*="flex-wrap"]'); if (!tabs || document.getElementById('studyBox')) return r;
+    const fl = SHOP_F, tabs = document.querySelector('.screen .row[style*="flex-wrap"]'); if (!tabs || document.getElementById('studyBox')) return r;
+    if (fl === '絕' || fl === '神') { const g = document.querySelector('.screen .grid-cards'); if (g) g.remove(); }
     const cost = STUDY_COST[fl], mine = Object.keys(P.coll).filter(n => P.coll[n] > 0 && CARDS[n] && !isItem(CARDS[n]) && CARDS[n].r === fl).sort();
+    const ok = mine.filter(n => masteryStage(P.mastery[n] || 0).s < 3);
+    const opts = mine.map(n => { const st = masteryStage(P.mastery[n] || 0); return `<option value="${n}" ${st.s >= 3 ? 'disabled' : ''}>${n}（${STAGE_NAMES[st.s]}${st.s < 3 ? ` ${st.rest}/${st.need}` : '・已化境'}）</option>`; }).join('');
     tabs.insertAdjacentHTML('afterend', `<div class="panel" id="studyBox" style="margin:8px 0"><b>研讀秘笈・${fl}品</b><div class="muted" style="font-size:13px">選一招你已經會的${fl}品招式，每次 ${cost} 兩、熟練度 ＋100（悟性另有加成），不花行動點。有 <b>${studyRisk()}%</b> 機率走火入魔。${P.zhfm ? '<b style="color:var(--red)">你已走火入魔。</b>' : ''}</div>
-      ${mine.length ? `<div class="col" style="gap:6px;margin-top:6px">${mine.map(n => { const st = masteryStage(P.mastery[n] || 0); return `<button class="btn small" ${st.s >= 3 || P.silver < cost ? 'disabled' : ''} onclick="studyGo('${n}')">${n}（${STAGE_NAMES[st.s]}${st.s < 3 ? ` ${st.rest}/${st.need}` : ''}）${st.s >= 3 ? '・已化境' : `— ${cost} 兩`}</button>`; }).join('')}</div>` : `<p class="muted" style="margin:6px 0 0">你還沒有${fl}品招式。</p>`}</div>`);
+      ${mine.length ? `<div class="row" style="gap:6px;margin-top:6px;align-items:center"><select id="studySel" style="flex:1;min-width:0;padding:6px;font-size:15px">${opts}</select><button class="btn small" style="white-space:nowrap;flex:none" ${!ok.length || P.silver < cost ? 'disabled' : ''} onclick="studyPick()">研讀 ${cost} 兩</button></div>` : `<p class="muted" style="margin:6px 0 0">你還沒有${fl}品招式。</p>`}</div>`);
+    const sel = document.getElementById('studySel'); if (sel && window._studyLast && ok.includes(window._studyLast)) sel.value = window._studyLast; else if (sel && ok.length) sel.value = ok[0];
     return r;
   };
 })();
