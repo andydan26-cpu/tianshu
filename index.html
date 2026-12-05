@@ -8499,6 +8499,50 @@ function studyPick() { const v = document.getElementById('studySel'); if (v && v
   };
 })();
 
+// ───────── 放貸好感與仇人碰面 ─────────
+const LOAN_FAV = { 100: 3, 500: 10, 1000: 20 };
+function loanGive(id, v) {
+  if (P.silver < v || P.eco.loans.some(l => l.id === id)) return; P.silver -= v;
+  const g = LOAN_FAV[v] || 3;
+  P.eco.loans.push({ id, amt: v, rate: 0.08, start: mIndex(P.t), due: mIndex(P.t) + 3 }); P.npcs[id].fav = Math.min(100, P.npcs[id].fav + g);
+  save(); toast(`借給${npcName(P, id)} ${v} 兩（好感 ＋${g}）`); showBank();
+}
+function grudgeDie(fav) { return Math.min(50, Math.round(5 + 0.45 * Math.abs(Math.min(0, fav)))); }
+function grudgeFight(id, how, after) {
+  const s = P.npcs[id]; if (!s || !s.alive) return after && after();
+  const nm = npcName(P, id), pct = grudgeDie(s.fav);
+  const intro = { chat: `你登門拜訪，【${esc(nm)}】一看到你就抄起兵器：「你還有臉來？！」`, meet: `在${P.loc}街上冤家路窄，撞見了【${esc(nm)}】。對方二話不說，拔刀就砍！`, visit: `【${esc(nm)}】帶著幫手找上門來尋仇：「今天咱們把帳算清楚！」` }[how];
+  modal(`<h2 class="brush" style="color:var(--red)">仇人相見</h2><p>${intro}</p><p class="muted">好感 ${s.fav}。這一戰打輸的一方有 <b>${pct}%</b> 機率喪命；你若喪命，遊戲結束。</p><button class="btn red" id="gfgo">迎戰</button>`);
+  $('#gfgo').onclick = () => {
+    closeModal(); const e = npcUnit(P, id, true), es = [e];
+    if (how === 'visit') for (let i = 0; i < 2; i++) { const t = scaleTo(makeEnemy('山賊', '山賊'), Math.max(1, (s.lv || P.lv) - 1), 40 + P.lv * 8); t.name = `${nm}的幫手`; es.push(t); }
+    startBattle({ enemies: es, allies: how === 'visit' && typeof teamAllies === 'function' ? teamAllies(2) : [], mode: '比武', canFlee: false, title: `與${nm}了斷恩怨`, enemiesInfo: info(es), rewardPool: false, next: r => {
+      const dead = Math.random() * 100 < pct;
+      if (r !== 'win') {
+        if (dead) { jlog('大事', `與仇人${nm}決鬥落敗身亡`); P.newsQ.push(`${P.name}與${nm}決鬥落敗，傷重不治。`); save(); return gameOver('grudge'); }
+        s.fav = Math.max(-100, s.fav - 5); P.hp = Math.max(1, Math.round(P.hp * 0.5)); save();
+        return modal(`<h2 class="brush">落敗</h2><p>你被【${esc(nm)}】打得滿地找牙，好在撿回一條命。（好感 −5）</p><button class="btn" onclick="closeModal();showHub()">咬牙離開</button>`);
+      }
+      if (dead) { killNPC(P, id, `與${P.name}決鬥時身亡`); jlog('大事', `決鬥中殺了仇人${nm}`); P.newsQ.push(`${nm}與${P.name}決鬥，當場斃命！`); P.xie = (P.xie || 0) + 3; save();
+        return modal(`<h2 class="brush" style="color:var(--red)">${esc(nm)}死了</h2><p>最後一招收不住手，【${esc(nm)}】倒地不起，再也沒有醒來。（邪 ＋3）</p><button class="btn" onclick="closeModal();showHub()">離開</button>`); }
+      s.fav = Math.max(-100, s.fav - 5); save();
+      modal(`<h2 class="brush">打贏了</h2><p>【${esc(nm)}】被你打趴在地，撂下狠話跑了：「這筆帳還沒完！」（好感 −5）</p><button class="btn" onclick="closeModal();${after ? 'showHub()' : 'showHub()'}">好</button>`);
+    } });
+  };
+}
+(function () {
+  const f = window.npcChat; if (typeof f !== 'function') return;
+  window.npcChat = function (id) { const s = P.npcs[id]; if (s && s.alive && s.fav < 0) { if (!needAP()) return; spendAP(1); return grudgeFight(id, 'chat'); } return f.apply(this, arguments); };
+  const m = window.siegeMonthly; window.siegeMonthly = function () {
+    if (m) m.apply(this, arguments);
+    if (P.eventQ.some(e => e.k === 'grudge')) return;
+    const foes = knownNPCs(P).filter(id => P.npcs[id].alive && P.npcs[id].fav < 0); if (!foes.length) return;
+    const id = pick(foes), r = Math.random();
+    if (r < 0.12) P.eventQ.push({ k: 'grudge', id, how: 'meet' }); else if (r < 0.2) P.eventQ.push({ k: 'grudge', id, how: 'visit' });
+  };
+  const e = window.siegeEvent; window.siegeEvent = function (ev) { if (ev.k === 'grudge') { grudgeFight(ev.id, ev.how); return true; } return e.apply(this, arguments); };
+})();
+
 ;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
 // 全部用 Web Audio 即時合成，不帶任何音檔
