@@ -8549,8 +8549,9 @@ const XIAN = [null,
   { n: '散仙・青雲子', at: 100, t: '屠仙' }, { n: '地仙・赤松子', at: 130, t: '弒地仙' }, { n: '神仙・紫陽真人', at: 160, t: '伐神仙' },
   { n: '天仙・太乙真人', at: 200, t: '斬天仙' }, { n: '金仙・九霄真君', at: 250, t: '誅金仙' }];
 const XIAN_FINAL = '天道無極';
-function xianTier() { let k = 0; for (let i = 1; i <= 5; i++) if ((P.xie || 0) >= XIAN[i].at) k = i; return k; }
-function xianChance() { const x = P.xie || 0; return x < 100 ? 0 : Math.min(50, 5 + 3 * Math.floor((x - 100) / 10)); }
+function xianNet() { return (P.xie || 0) - (P.zheng || 0); }
+function xianTier() { let k = 0; for (let i = 1; i <= 5; i++) if (xianNet() >= XIAN[i].at) k = i; return k; }
+function xianChance() { const x = xianNet(); return x < 100 ? 0 : Math.min(50, 5 + 3 * Math.floor((x - 100) / 10)); }
 function xianMake(k, final) {
   const yrs = typeof monsterYears === 'function' ? monsterYears() : 0, lv = P.lv + k * 5 + yrs * 2;
   const sect = pick(SECTS), e = makeEnemy(sect, '長老');
@@ -8574,7 +8575,7 @@ function xianEvent(ev) {
   const es = xianMake(k, final), e = es[0], solo = Math.random() * 100 < Math.min(90, 3 * Math.max(0, e.lv - P.lv));
   const abil = ['每回合回血 5%', '不會混亂、昏睡，心境不會崩', '帶 2 名仙童', `倒下會滿血復活${final ? '（要打倒 3 次）' : '一次'}`, '每回合淨化負面狀態'].slice(0, Math.min(5, k)).join('；');
   const lose = final || k >= 5 ? '誅殺（遊戲結束）' : k === 4 ? '被鎮壓 3 年（邪值歸零、屬性減半，江湖照常過 3 年）' : '廢去武功（熟練度歸入門、屬性減半、兩項傷殘）';
-  modal(`<h2 class="brush" style="color:var(--red)">${final ? '天道降臨' : '仙人下凡'}</h2><p>${final ? `天空裂開一道金縫，【${e.name}】踏雲而下：「斬了五仙，你已逆天。今日由本座親手了結。」` : `祥雲蔽日，【${e.name}】自天而降：「${P.name}，你殺孽太重（邪 ${P.xie}），今日奉天命除魔！」`}</p>
+  modal(`<h2 class="brush" style="color:var(--red)">${final ? '天道降臨' : '仙人下凡'}</h2><p>${final ? `天空裂開一道金縫，【${e.name}】踏雲而下：「斬了五仙，你已逆天。今日由本座親手了結。」` : `祥雲蔽日，【${e.name}】自天而降：「${P.name}，你殺孽太重（邪 ${P.xie}、正 ${P.zheng || 0}，邪多出 ${xianNet()}），今日奉天命除魔！」`}</p>
     <p class="muted">Lv ${e.lv}｜氣血 ${e.maxhp}｜${abil}</p><p>${solo ? '<b>仙人以仙法隔開眾人：「此戰，你一人來。」（不能帶隊友）</b>' : '隊友可以一起應戰。'}不能逃。</p><p class="muted">打輸：${lose}</p>
     <button class="btn red" id="xgo">應戰</button>`);
   $('#xgo').onclick = () => { closeModal(); startBattle({ meet: '團戰', enemies: es, allies: solo ? [] : (typeof teamAllies === 'function' ? teamAllies(3) : []), mode: '一般', canFlee: false, title: final ? '逆天之戰' : `${XIAN[k].n}降世`, field: '懸崖', enemiesInfo: info(es), rewardPool: false, next: r => r === 'win' ? xianWin(k, final) : xianLose(k, final) }); };
