@@ -828,7 +828,7 @@ const CARDS = {};
   (CARD_DATA.自製 || []).forEach(r => add('自製', r));
 })();
 // 心境上限＝100＋魅力÷2
-const xinMax = p => 100 + Math.floor(((p && p.a && p.a.魅力) || 0) / 2) + ((p && p.xinBonus) || 0);
+const xinMax = p => Math.max(20, 100 + Math.floor(((p && p.a && p.a.魅力) || 0) / 2) + ((p && p.xinBonus) || 0));
 const cardList = (f, withTS) => Object.values(CARDS).filter(c => (withTS || c.src !== '天書') && f(c));
 const isItem = c => c.t === '道具';
 // 兵器限制：嘴砲、暗器、內功、輕功、道具不受限；外功需對應兵器（空手＝拳掌、指法）
@@ -8124,7 +8124,7 @@ function fuseOpen() {
   if (Object.keys(P.custom).length >= 5) return toast('自創武功最多 5 招');
   if (okAll.length < 2) return toast('要有兩張熟練度小成以上的招式');
   const opt = ok.map(n => `<option>${n}</option>`).join('');
-  modal(`<h2 class="brush">自創武功</h2><p class="muted">選兩張小成以上的招式融合（1 點＋200 兩，天命輪盤・悟性，<b>只有轉到大吉才會成功</b>）。新招類型、四象跟第一張；兩張都有傷害時傷害＝合計 ×1.5、兩張都有抽卡時抽卡＝合計 ×1.5，其他數值合計 ×0.7，效果合併。自創招練到化境後再練 100 點可多得 1 張，之後每張所需翻倍（200、400…）。已自創 ${Object.keys(P.custom).length}/5。</p>
+  modal(`<h2 class="brush">自創武功</h2><p class="muted">選兩張小成以上的招式融合（1 點＋200 兩，天命輪盤・悟性，<b>只有轉到大吉才會成功</b>；吉失敗；平、凶、大凶會走火入魔 1、2、3 層）。新招類型、四象跟第一張；兩張都有傷害時傷害＝合計 ×1.5、兩張都有抽卡時抽卡＝合計 ×1.5，其他數值合計 ×0.7，效果合併。自創招練到化境後再練 100 點可多得 1 張，之後每張所需翻倍（200、400…）。已自創 ${Object.keys(P.custom).length}/5。</p>
    ${deckFilterBar(okAll, ok.length, 'FF', 'fuseOpen()', s => s('g', '境界', STAGE_NAMES.slice(1).map((x, i) => [String(i + 1), x])) + s('o', '排序', [['hi', '熟練度高→低'], ['lo', '熟練度低→高'], ['r', '品級高→低']]))}
    <p id="fpick" style="font-weight:bold">點選第一招</p><div class="grid-cards" id="fgrid">${ok.map(n => `<div class="fwrap" data-n="${n}" style="position:relative">${cardHTML(n, { mini: 1 })}<span class="fbadge" style="display:none;position:absolute;top:4px;left:4px;background:var(--red);color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center;font-weight:bold;z-index:3"></span></div>`).join('')}</div>
    <input type="hidden" id="fa"><input type="hidden" id="fb">
@@ -8146,7 +8146,8 @@ function fuseGo(a, b, name) {
   P.silver -= 200; spendAP(1); window._fuseSel = []; closeModal();
   fateWheel('自創武功', '悟性', r => {
     const okP = r === 4 ? 1 : 0;   // 只有大吉才融合成功
-    if (r === 0) { P.xin = Math.max(0, P.xin - 40); P.hp = Math.max(1, Math.round(P.hp * 0.7)); save(); return modal(`<h2 class="brush">走火入魔</h2><p>兩股真氣在體內打架，你噴出一口血。心境 −40、氣血 −30%。</p><button class="btn" onclick="closeModal();showHub()">唉</button>`); }
+    const ZH = { 0: [3, 0.8, 0.5, '大凶'], 1: [2, 0.7, 0.4, '凶'], 2: [1, 0.6, 0.3, '平'] }[r];
+    if (ZH) { const [n, xp, hp, nm] = ZH; P.xin = Math.max(0, Math.round(P.xin * (1 - xp))); P.hp = Math.max(1, Math.round(P.hp * (1 - hp))); zhAdd(n, '自創武功'); save(); return modal(`<h2 class="brush" style="color:var(--red)">走火入魔（${nm}）</h2><p>兩股真氣在體內打架，你噴出一口血！</p><p>走火入魔 ＋${n} 層（共 ${zhLv()} 層）、心境 −${xp * 100}%、氣血 −${hp * 100}%。</p><p class="muted">${zhTxt()}。藥王谷可用清心普善丹逐層化解。</p><button class="btn" onclick="closeModal();showHub()">唉</button>`); }
     if (!chance(okP)) { save(); return modal(`<h2 class="brush">融合失敗</h2><p>練了半天，兩招還是各打各的。</p><button class="btn" onclick="closeModal();showHub()">再想想</button>`); }
     const A = CARDS[a], Bc = CARDS[b];
     P.custom[name] = { a, b, t: A.t, w: A.w, x: A.x, r: RNK[Math.max(RNK.indexOf(A.r), RNK.indexOf(Bc.r))], v: fuseVal(a, b), e: `【自創】${A.e || ''}${A.e && Bc.e ? '；' : ''}${Bc.e || ''}` };
@@ -8652,6 +8653,11 @@ function xianLose(k, final) {
   BP.addSt = function (u, k) { if (u && u.xianK >= 2 && (k === '混亂' || k === '昏睡')) { this.log(`${u.name} 仙心不動，${k}無效。`, 'dim'); return; } return as.apply(this, arguments); };
   BP.checkXin = function (t) { if (t && t.xianK >= 2 && t.xin <= 0) { t.xin = Math.round((t.xinMax || 100) * 0.3); this.log(`${t.name} 道心堅定，心境不崩。`, 'big'); return; } return cx.apply(this, arguments); };
 })();
+
+function zhAdd(n, why) {
+  for (let i = 0; i < n; i++) { zhLv(); P.zhfm = P.zhfm || { hist: [] }; const h = { wu: Math.max(0, Math.min(5, P.a.悟性 - 1)), gen: Math.max(0, Math.min(5, P.a.根骨 - 1)) }; P.zhfm.hist.push(h); P.a.悟性 -= h.wu; P.a.根骨 -= h.gen; P.xinBonus = (P.xinBonus || 0) - 20; }
+  P.xin = Math.max(0, Math.min(P.xin, xinMax(P))); jlog('大事', `${why}時走火入魔 ${n} 層（共 ${zhLv()} 層）`);
+}
 
 ;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
