@@ -2202,10 +2202,11 @@ function npcUnit(p, id, asEnemy) {
   const d = npcData(p, id), s = p.npcs[id] || { lv: d.lv };
   const lv = Math.max(1, s.lv || d.lv);
   let deck = d.deck;
-  if (!deck) { const pool = CARD_DATA.S[d.sect].map(r => CARDS[r[0]]).filter(c => c.r !== '神' && (lv >= 15 || ['凡', '良'].includes(c.r) || (lv >= 8 && c.r === '精'))); deck = pool.map(c => c.n).concat(['江湖拳腳', '吐納', '紮馬步']); }
+  if (!deck) { const pool = CARD_DATA.S[d.sect].map(r => CARDS[r[0]]).filter(c => ['凡', '良'].includes(c.r) || (lv >= 8 && c.r === '精') || (lv >= 25 && c.r === '絕') || (lv >= 40 && c.r === '神')); deck = pool.map(c => c.n).concat(['江湖拳腳', '吐納', '紮馬步']); }
   deck = deck.concat(s.cards || []);
-  const a = {}; ATTRS.forEach(k => a[k] = R(7, 11) + Math.floor(lv * 1.1));
-  const u = makeUnit({ name: npcName(p, id), gender: npcGender(p, id), side: asEnemy ? 'enemy' : 'ally', lv, a, maxhp: 50 + lv * 9, deck, weapon: d.weapon, tags: d.tags, sect: d.sect, look: d.look, nei: Math.min(3, Math.floor(lv / 8)), school: d.sect === '華山' ? '劍宗' : null, tier: '弟子' });
+  const a = {}; ATTRS.forEach(k => a[k] = R(9, 14) + Math.floor(lv * 1.45));
+  const mv = lv >= 40 ? 1000 : lv >= 25 ? 400 : lv >= 10 ? 100 : 0, mast = {}; deck.forEach(n => mast[n] = mv);
+  const u = makeUnit({ name: npcName(p, id), gender: npcGender(p, id), side: asEnemy ? 'enemy' : 'ally', lv, a, maxhp: 80 + lv * 14, mastery: mast, deck, weapon: d.weapon, tags: d.tags, sect: d.sect, look: d.look, nei: Math.min(4, Math.floor(lv / 8)), school: d.sect === '華山' ? '劍宗' : null, tier: '弟子' });
   u.npcId = id; return u;
 }
 function partyUnits(max) { ensureP2(P); return P.party.filter(id => P.npcs[id] && P.npcs[id].alive).slice(0, max).map(id => npcUnit(P, id)); }
@@ -8176,8 +8177,8 @@ function spiritChallenge(uid) {
 function growthMonthly() {
   ensureGrowth(P); const news = [], M = mIndex(P.t);
   // 所有 NPC 都在練功
-  Object.values(P.genData || {}).forEach(d => { if (chance(0.3) && d.lv < 60) d.lv++; });
-  Object.values(P.npcs).forEach(s => { if (s.alive && chance(0.3) && (s.lv || 1) < 60) s.lv = (s.lv || 1) + 1; });
+  Object.values(P.genData || {}).forEach(d => { d.lv += 1 + (chance(0.5) ? 1 : 0); });
+  Object.values(P.npcs).forEach(s => { if (s.alive) s.lv = (s.lv || 1) + 1 + (chance(0.5) ? 1 : 0); });
   // NPC 之間
   P.npcEco = P.npcEco || {};
   if (chance(0.4)) {
