@@ -8124,7 +8124,7 @@ function fuseOpen() {
   if (Object.keys(P.custom).length >= 5) return toast('自創武功最多 5 招');
   if (okAll.length < 2) return toast('要有兩張熟練度小成以上的招式');
   const opt = ok.map(n => `<option>${n}</option>`).join('');
-  modal(`<h2 class="brush">自創武功</h2><p class="muted">選兩張小成以上的招式融合（1 點＋200 兩，天命輪盤・悟性）。新招類型、四象跟第一張；兩張都有傷害時傷害＝合計 ×1.5、兩張都有抽卡時抽卡＝合計 ×1.5，其他數值合計 ×0.7，效果合併。自創招練到化境後再練 100 點可多得 1 張，之後每張所需翻倍（200、400…）。已自創 ${Object.keys(P.custom).length}/5。</p>
+  modal(`<h2 class="brush">自創武功</h2><p class="muted">選兩張小成以上的招式融合（1 點＋200 兩，天命輪盤・悟性，<b>只有轉到大吉才會成功</b>）。新招類型、四象跟第一張；兩張都有傷害時傷害＝合計 ×1.5、兩張都有抽卡時抽卡＝合計 ×1.5，其他數值合計 ×0.7，效果合併。自創招練到化境後再練 100 點可多得 1 張，之後每張所需翻倍（200、400…）。已自創 ${Object.keys(P.custom).length}/5。</p>
    ${deckFilterBar(okAll, ok.length, 'FF', 'fuseOpen()', s => s('g', '境界', STAGE_NAMES.slice(1).map((x, i) => [String(i + 1), x])) + s('o', '排序', [['hi', '熟練度高→低'], ['lo', '熟練度低→高'], ['r', '品級高→低']]))}
    <p id="fpick" style="font-weight:bold">點選第一招</p><div class="grid-cards" id="fgrid">${ok.map(n => `<div class="fwrap" data-n="${n}" style="position:relative">${cardHTML(n, { mini: 1 })}<span class="fbadge" style="display:none;position:absolute;top:4px;left:4px;background:var(--red);color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center;font-weight:bold;z-index:3"></span></div>`).join('')}</div>
    <input type="hidden" id="fa"><input type="hidden" id="fb">
@@ -8145,7 +8145,7 @@ function fuseGo(a, b, name) {
   if (CARDS[name]) name += '・改';
   P.silver -= 200; spendAP(1); window._fuseSel = []; closeModal();
   fateWheel('自創武功', '悟性', r => {
-    const okP = [0, 0.1, 0.4, 0.7, 1][r];
+    const okP = r === 4 ? 1 : 0;   // 只有大吉才融合成功
     if (r === 0) { P.xin = Math.max(0, P.xin - 40); P.hp = Math.max(1, Math.round(P.hp * 0.7)); save(); return modal(`<h2 class="brush">走火入魔</h2><p>兩股真氣在體內打架，你噴出一口血。心境 −40、氣血 −30%。</p><button class="btn" onclick="closeModal();showHub()">唉</button>`); }
     if (!chance(okP)) { save(); return modal(`<h2 class="brush">融合失敗</h2><p>練了半天，兩招還是各打各的。</p><button class="btn" onclick="closeModal();showHub()">再想想</button>`); }
     const A = CARDS[a], Bc = CARDS[b];
