@@ -8140,7 +8140,7 @@ function fuseGo(a, b, name) {
 }
 (function () {   // 練功房加按鈕
   const f = window.showTrain; if (typeof f !== 'function') return;
-  window.showTrain = function (...a) { const r = f.apply(this, a); try { const h = document.querySelector('.screen h1'); if (h && !document.getElementById('fuseb')) h.insertAdjacentHTML('afterend', `<button class="btn small red" id="fuseb" style="margin:4px 0" onclick="fuseOpen()">自創武功（兩招融合）</button>`); } catch (e) {} return r; };
+  window.showTrain = function (...a) { const r = f.apply(this, a); try { const old = document.getElementById('fuseb'); if (old) old.remove(); const h = document.querySelector('#modal h2') || document.querySelector('.screen h1'); if (h) h.insertAdjacentHTML('afterend', `<button class="btn small red" id="fuseb" style="margin:4px 0" onclick="fuseOpen()">自創武功（兩招融合）</button>`); } catch (e) {} return r; };
 })();
 
 // ───────── 兵靈 ─────────
