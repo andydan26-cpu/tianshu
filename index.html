@@ -5461,15 +5461,15 @@ function deckOk(n, F) {
   return true;
 }
 function deckFilterBar(owned, shown, V = 'DF', redraw = 'showDeck()', extra = '') {
-  const F = V === 'TF' ? TF : DF;
+  const F = V === 'TF' ? TF : V === 'DF' ? DF : window[V];
   const ws = [...new Set(owned.map(n => CARDS[n].w).filter(w => w && w !== '—'))];
-  const sel = (k, label, opts) => `<label class="dfsel">${label}<select onchange="${V}.${k}=this.value;${redraw}"><option value="">全部</option>${opts.map(([v, t]) => `<option value="${v}" ${F[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  const sel = (k, label, opts) => `<label class="dfsel">${label}<select onchange="${V === 'TF' || V === 'DF' ? V : 'window.' + V}.${k}=this.value;${redraw}"><option value="">全部</option>${opts.map(([v, t]) => `<option value="${v}" ${F[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
   return `<div class="panel row" style="flex-wrap:wrap;gap:8px;align-items:center">
    ${sel('t', '類別', ['外功', '內功', '輕功', '嘴砲', '暗器', '道具'].map(x => [x, x]))}
    ${sel('w', '兵器', ws.map(x => [x, x]))}
    ${sel('r', '品級', RARITY.map(x => [x, x + '品']))}
    ${sel('s', '狀態', [['in', '已放進牌組'], ['out', '沒放進牌組'], ['can', '現在兵器能用'], ['cant', '現在兵器不能用']])}
-   ${extra ? extra(sel) : ''}<span class="muted">顯示 ${shown}／${owned.length} 招</span>${F.t || F.w || F.r || F.s || F.g ? `<button class="btn small ghost" onclick="${V}={t:'',w:'',r:'',s:'',g:'',o:''};${redraw}">清除篩選</button>` : ''}</div>`;
+   ${extra ? extra(sel) : ''}<span class="muted">顯示 ${shown}／${owned.length} 招</span>${F.t || F.w || F.r || F.s || F.g ? `<button class="btn small ghost" onclick="${V === 'TF' || V === 'DF' ? V : 'window.' + V}={t:'',w:'',r:'',s:'',g:'',o:''};${redraw}">清除篩選</button>` : ''}</div>`;
 }
 function showDeck() {
   B = null;
@@ -8114,16 +8114,22 @@ function fuseVal(a, b) {
 const RNK = ['凡', '良', '精', '絕', '神'];
 function fuseOpen() {
   ensureGrowth(P);
-  const ok = Object.keys(P.coll).filter(n => CARDS[n] && !isItem(CARDS[n]) && CARDS[n].src !== '天書' && CARDS[n].src !== '自創' && (P.mastery[n] || 0) >= 100);
+  window.FF = window.FF || { t: '', w: '', r: '', s: '', g: '', o: '' };
+  const okAll = Object.keys(P.coll).filter(n => CARDS[n] && !isItem(CARDS[n]) && CARDS[n].src !== '天書' && CARDS[n].src !== '自創' && (P.mastery[n] || 0) >= 100);
+  const sel = (window._fuseSel || []).filter(n => okAll.includes(n)); window._fuseSel = sel;
+  let ok = okAll.filter(n => deckOk(n, FF) && (!FF.g || masteryStage(P.mastery[n]).s === +FF.g));
+  if (FF.o === 'hi') ok.sort((a, b) => (P.mastery[b] || 0) - (P.mastery[a] || 0)); else if (FF.o === 'lo') ok.sort((a, b) => (P.mastery[a] || 0) - (P.mastery[b] || 0)); else if (FF.o === 'r') ok.sort((a, b) => RNK.indexOf(CARDS[b].r) - RNK.indexOf(CARDS[a].r));
+  sel.forEach(n => { if (!ok.includes(n)) ok.unshift(n); });
+  const fname = document.getElementById('fn') ? document.getElementById('fn').value : '';
   if (Object.keys(P.custom).length >= 5) return toast('自創武功最多 5 招');
-  if (ok.length < 2) return toast('要有兩張熟練度小成以上的招式');
+  if (okAll.length < 2) return toast('要有兩張熟練度小成以上的招式');
   const opt = ok.map(n => `<option>${n}</option>`).join('');
   modal(`<h2 class="brush">自創武功</h2><p class="muted">選兩張小成以上的招式融合（1 點＋200 兩，天命輪盤・悟性）。新招類型、四象跟第一張，數值為兩張合計 ×0.7，效果合併。已自創 ${Object.keys(P.custom).length}/5。</p>
+   ${deckFilterBar(okAll, ok.length, 'FF', 'fuseOpen()', s => s('g', '境界', STAGE_NAMES.slice(1).map((x, i) => [String(i + 1), x])) + s('o', '排序', [['hi', '熟練度高→低'], ['lo', '熟練度低→高'], ['r', '品級高→低']]))}
    <p id="fpick" style="font-weight:bold">點選第一招</p><div class="grid-cards" id="fgrid">${ok.map(n => `<div class="fwrap" data-n="${n}" style="position:relative">${cardHTML(n, { mini: 1 })}<span class="fbadge" style="display:none;position:absolute;top:4px;left:4px;background:var(--red);color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center;font-weight:bold;z-index:3"></span></div>`).join('')}</div>
    <input type="hidden" id="fa"><input type="hidden" id="fb">
-   <p>新招名字（不填就自動取）</p><input id="fn" maxlength="8" style="font-size:16px;padding:6px;width:100%" placeholder="例：嘴砲劍法">
+   <p>新招名字（不填就自動取）</p><input id="fn" maxlength="8" style="font-size:16px;padding:6px;width:100%" placeholder="例：嘴砲劍法" value="${esc(fname)}">
    <div class="row" style="gap:6px;margin-top:10px"><button class="btn red" ${P.silver < 200 || P.t.ap < 1 ? 'disabled' : ''} onclick="if($('#fa').value&&$('#fb').value)fuseGo($('#fa').value,$('#fb').value,$('#fn').value)">融合</button><button class="btn ghost" onclick="closeModal()">算了</button></div>`, { closable: 1 });
-  const sel = [];
   const upd = () => {
     document.querySelectorAll('#fgrid .fwrap').forEach(w => { const i = sel.indexOf(w.dataset.n), b = w.querySelector('.fbadge'); b.style.display = i >= 0 ? '' : 'none'; b.textContent = i + 1; w.style.opacity = sel.length === 2 && i < 0 ? 0.45 : 1; w.querySelector('.card').style.outline = i >= 0 ? '3px solid var(--red)' : ''; });
     $('#fa').value = sel[0] || ''; $('#fb').value = sel[1] || '';
@@ -8137,7 +8143,7 @@ function fuseGo(a, b, name) {
   if (a === b) return toast('要選兩張不同的招'); if (P.silver < 200 || !needAP()) return;
   name = (name || '').trim().replace(/[<>'"\\]/g, '') || (a.replace(/[·・].*/, '').slice(0, 2) + b.replace(/[·・].*/, '').slice(-2));
   if (CARDS[name]) name += '・改';
-  P.silver -= 200; spendAP(1); closeModal();
+  P.silver -= 200; spendAP(1); window._fuseSel = []; closeModal();
   fateWheel('自創武功', '悟性', r => {
     const okP = [0, 0.1, 0.4, 0.7, 1][r];
     if (r === 0) { P.xin = Math.max(0, P.xin - 40); P.hp = Math.max(1, Math.round(P.hp * 0.7)); save(); return modal(`<h2 class="brush">走火入魔</h2><p>兩股真氣在體內打架，你噴出一口血。心境 −40、氣血 −30%。</p><button class="btn" onclick="closeModal();showHub()">唉</button>`); }
