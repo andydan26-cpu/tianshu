@@ -8107,7 +8107,7 @@ function registerCustom(p) {
 }
 function fuseVal(a, b) {
   const A = CARDS[a], Bc = CARDS[b], k = (x, y) => Math.round(((x || 0) + (y || 0)) * 0.7), parts = [];
-  const dmg = k((A.dmg || 0) * (A.hits || 1), (Bc.dmg || 0) * (Bc.hits || 1)), xin = k(A.xin, Bc.xin), blk = k(A.block, Bc.block), heal = k(A.heal, Bc.heal), draw = Math.max(A.draw || 0, Bc.draw || 0);
+  const da = (A.dmg || 0) * (A.hits || 1), db = (Bc.dmg || 0) * (Bc.hits || 1), dmg = da && db ? Math.round((da + db) * 1.5) : k(da, db), xin = k(A.xin, Bc.xin), blk = k(A.block, Bc.block), heal = k(A.heal, Bc.heal), draw = A.draw && Bc.draw ? Math.round((A.draw + Bc.draw) * 1.5) : Math.max(A.draw || 0, Bc.draw || 0);
   if (dmg) parts.push('傷' + dmg); if (xin) parts.push('心' + xin); if (blk) parts.push('護' + blk); if (heal) parts.push('回' + heal); if (draw) parts.push('抽' + draw);
   return parts.join('／') || '—';
 }
@@ -8124,7 +8124,7 @@ function fuseOpen() {
   if (Object.keys(P.custom).length >= 5) return toast('自創武功最多 5 招');
   if (okAll.length < 2) return toast('要有兩張熟練度小成以上的招式');
   const opt = ok.map(n => `<option>${n}</option>`).join('');
-  modal(`<h2 class="brush">自創武功</h2><p class="muted">選兩張小成以上的招式融合（1 點＋200 兩，天命輪盤・悟性）。新招類型、四象跟第一張，數值為兩張合計 ×0.7，效果合併。已自創 ${Object.keys(P.custom).length}/5。</p>
+  modal(`<h2 class="brush">自創武功</h2><p class="muted">選兩張小成以上的招式融合（1 點＋200 兩，天命輪盤・悟性）。新招類型、四象跟第一張；兩張都有傷害時傷害＝合計 ×1.5、兩張都有抽卡時抽卡＝合計 ×1.5，其他數值合計 ×0.7，效果合併。自創招練到化境後再練 100 點可多得 1 張，之後每張所需翻倍（200、400…）。已自創 ${Object.keys(P.custom).length}/5。</p>
    ${deckFilterBar(okAll, ok.length, 'FF', 'fuseOpen()', s => s('g', '境界', STAGE_NAMES.slice(1).map((x, i) => [String(i + 1), x])) + s('o', '排序', [['hi', '熟練度高→低'], ['lo', '熟練度低→高'], ['r', '品級高→低']]))}
    <p id="fpick" style="font-weight:bold">點選第一招</p><div class="grid-cards" id="fgrid">${ok.map(n => `<div class="fwrap" data-n="${n}" style="position:relative">${cardHTML(n, { mini: 1 })}<span class="fbadge" style="display:none;position:absolute;top:4px;left:4px;background:var(--red);color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center;font-weight:bold;z-index:3"></span></div>`).join('')}</div>
    <input type="hidden" id="fa"><input type="hidden" id="fb">
@@ -8286,6 +8286,20 @@ function xqAuto() { closeModal(); fateWheel('象棋', '悟性', r => { XQ.over =
 (function () {   // 書院加象棋
   const f = window.showSchool; if (typeof f !== 'function') return;
   window.showSchool = function (...a) { const r = f.apply(this, a); try { const used = P.life.once && P.life.once.xq === xunKey(); const c = document.querySelector('#modal .col'); if (c) c.insertAdjacentHTML('beforeend', `<button class="btn" ${used ? 'disabled' : ''} onclick="xqStart()">下棋（象棋）${used ? '・本旬已下' : ''}</button>`); } catch (e) {} return r; };
+})();
+
+// 自創招化境後額外取得卡牌（每張所需翻倍）
+function customNextNeed(n) { const c = Math.max(1, P.coll[n] || 1); return 1000 + 100 * (Math.pow(2, c) - 1); }
+(function () {
+  const g = window.gainMastery;
+  window.gainMastery = function (p, n) {
+    let msg = g.apply(this, arguments);
+    if (typeof P !== 'undefined' && p === P && CARDS[n] && CARDS[n].src === '自創') {
+      let got = 0; while ((p.mastery[n] || 0) >= customNextNeed(n)) { p.coll[n] = (p.coll[n] || 1) + 1; got++; }
+      if (got) { const t = `【${n}】融會貫通，多悟出 ${got} 張（共 ${p.coll[n]} 張，可放進牌組）`; jlog('成長', t); msg = msg ? msg + '；' + t : t; if (typeof toast === 'function') toast(t); }
+    }
+    return msg;
+  };
 })();
 
 ;
