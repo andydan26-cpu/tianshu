@@ -6058,7 +6058,7 @@ function battleEnd() {
     if (zuiWin) xg += 5;
     const xb = P.xin; P.xin = Math.min(xinMax(P), P.xin + xg); const xinTxt = `<p style="color:var(--jade)">心境 ${B.xin0 ?? xb} → ${pu.xin}（戰鬥中）→ <b>${P.xin}</b>（打贏 ＋${xg}${zuiWin ? '，含嘴砲罵到對手認輸 ＋5' : ''}）${B.mode === '比武' ? '　比武切磋，戰鬥中的心境損失不帶出' : ''}</p>`;
     const ex = meta.enemiesInfo.reduce((s, e) => s + TIER[e.tier || '山賊'].exp, 0) * (meta.expMult || 1);
-    const sv = Math.round(meta.enemiesInfo.reduce((s, e) => s + R(...TIER[e.tier || '山賊'].silver), 0) * (meta.silverMult || 1) * B.enemies.reduce((m, e) => m * (e.tags.includes('貪財') ? 1.5 : 1) * (e.tags.includes('鐵公雞') ? 0.5 : 1), 1));
+    const sv = Math.round(meta.enemiesInfo.reduce((s, e) => s + R(...TIER[e.tier || '山賊'].silver), 0) * (meta.silverMult || 1) * incomeMul() * B.enemies.reduce((m, e) => m * (e.tags.includes('貪財') ? 1.5 : 1) * (e.tags.includes('鐵公雞') ? 0.5 : 1), 1));
     P.silver += sv; const ups = gainExp(P, Math.round(ex)); if (P.realm) P.realm.exp = (P.realm.exp || 0) + Math.round(ex);
     const evilMember = SECTS.includes(P.sect) && SECT_INFO[P.sect].side === '邪';
     if (meta.zheng && !evilMember) P.zheng += meta.zheng; if (meta.xie) P.xie += meta.xie;
@@ -6973,6 +6973,8 @@ function lifeMonthly() {
 })();
 
 ;
+// 中後期收入倍率（2026-12-05）：前兩年 1 倍，之後每年 ×3，第 10 年起封頂 6561 倍
+function incomeMul() { const y = (typeof P !== 'undefined' && P && P.t && P.t.y) || 1; return y <= 2 ? 1 : Math.min(6561, Math.pow(3, y - 2)); }
 // ═════════ 第十七階段：經濟大包（2026-11-28）═════════
 // 跑商、商會、物價、市價表、商號連鎖、錢莊
 const GOODS = { 米: 20, 鹽: 30, 茶葉: 60, 皮毛: 100, 絲綢: 120, 瓷器: 150, 藥材: 80, 香料: 180, 兵器: 200 };
@@ -7072,7 +7074,8 @@ function ecoSell(g, n) {
   const c = P.loc, h = P.eco.cargo[g]; if (!h) return; let got = 0, k = 0;
   for (; k < Math.min(n, h[0]); k++) { got += sellPrice(c, g); ecoImpact(c, g, -0.03); }
   const profit = got - Math.round(h[1] * k); h[0] -= k; if (h[0] <= 0) delete P.eco.cargo[g];
-  P.silver += got; let msg = `賣出${g} ${k} 件，得 ${got} 兩（${profit >= 0 ? '賺' : '虧'} ${Math.abs(profit)}）`;
+  const bonus = profit > 0 ? Math.round(profit * (incomeMul() - 1)) : 0;
+  P.silver += got + bonus; let msg = `賣出${g} ${k} 件，得 ${got} 兩（${profit >= 0 ? '賺' : '虧'} ${Math.abs(profit)}）${bonus ? `，商路熟絡多賺 ${bonus} 兩` : ''}`;
   if (profit > 0) { P.eco.acc = (P.eco.acc || 0) + profit; const up = Math.floor(P.eco.acc / 100); if (up) { const before = repTier()[1]; P.eco.rep += up; P.eco.acc -= up * 100; msg += `，聲望 ＋${up}`; if (repTier()[1] !== before) { msg += `，升為${repTier()[1]}！`; jlog('大事', `商會聲望升為${repTier()[1]}`); } } }
   if (profit >= 1000) jlog('日常', `在${c}賣${g}大賺 ${profit} 兩`);
   save(); toast(msg); showGuild();
@@ -7122,11 +7125,14 @@ const SHOP_T = {
   藥行: { p: 1200, boom: { 瘟疫: 1.8, 戰亂: 1.4 } },
   當鋪: { p: 2500, boom: { 水災: 1.4, 戰亂: 1.2 } },
   鏢局分號: { p: 3000, boom: { 戰亂: 1.5, 商路斷絕: 1.6 } },
+  酒樓: { p: 6000, boom: { 朝廷貢品: 1.3 } },
+  錢莊分號: { p: 10000, boom: { 戰亂: 0.7, 水災: 1.3 } },
+  船行: { p: 15000, boom: { 水災: 0.6, 商路斷絕: 1.8 } },
 };
 const shopKey = s => `${s.c}${s.t}`;
 function shopBase(s) {
   const T = SHOP_T[s.t], chain = P.eco.shops.filter(x => x.t === s.t).length;
-  let v = T.p * 0.035 * [1, 1.5, 2][s.lv - 1] * (1 + 0.06 * (chain - 1));
+  let v = T.p * 0.035 * [1, 1.5, 2][s.lv - 1] * (1 + 0.06 * (chain - 1)) * incomeMul();
   P.eco.ev.forEach(ev => { if (ev.c === s.c && mIndex(P.t) < ev.until && T.boom[ev.n]) v *= T.boom[ev.n]; });
   return Math.round(v);
 }
@@ -7465,9 +7471,9 @@ function postRest(n) { if (P.silver < 5) return toast('銀兩不夠'); if (!life
 function townTask(n) {
   if (!needAP()) return; if (!lifeOnce('task' + n)) return toast('這一旬的委託做完了');
   spendAP(1); const k = R(2, 3); const es = Array.from({ length: k }, () => scaleTo(makeEnemy('山賊', '山賊'), P.lv, 40 + P.lv * 7));
-  const g = 60 + P.lv * 8;
+  let g = 60 + P.lv * 8;
   startBattle({ meet: '團戰', enemies: es, allies: typeof teamAllies === 'function' ? teamAllies(2) : [], mode: '一般', title: `${n}・鎮上委託`, enemiesInfo: info(es), next: r => {
-    if (r === 'win') { P.silver += g; P.zheng = (P.zheng || 0) + 1; save(); modal(`<h2 class="brush">委託完成</h2><p>鎮民敲鑼打鼓送上賞金 ${g} 兩。正 ＋1。</p><button class="btn" onclick="closeModal();showHub()">好</button>`); }
+    if (r === 'win') { g = Math.round(g * incomeMul()); P.silver += g; P.zheng = (P.zheng || 0) + 1; save(); modal(`<h2 class="brush">委託完成</h2><p>鎮民敲鑼打鼓送上賞金 ${g} 兩。正 ＋1。</p><button class="btn" onclick="closeModal();showHub()">好</button>`); }
     else showHub();
   } });
 }
@@ -7508,10 +7514,10 @@ function ghostBet(v) {
 function assassinJob() {
   if (!needAP()) return; if (!lifeOnce('assassin')) return toast('這一旬沒有新委託'); const night = isNight(P); spendAP(1);
   const s = pick(SECTS.filter(x => x !== P.sect)); const e = scaleTo(makeEnemy(s, '長老'), P.lv + 2, 90 + P.lv * 11); e.name = `目標・${e.name}`;
-  const g = Math.round((300 + P.lv * 30) * (night ? 1.3 : 1));
+  let g = Math.round((300 + P.lv * 30) * (night ? 1.3 : 1));
   modal(`<h2 class="brush">暗殺委託</h2><p>紙條上寫著：「${s}長老 ${e.name.replace('目標・', '')}，今夜子時獨自回山。賞金 ${g} 兩。」</p><button class="btn red" id="aj">動手</button>`);
   $('#aj').onclick = () => { closeModal(); startBattle({ enemies: [e], mode: '一般', title: '刺殺', field: '屋頂', enemiesInfo: info([e]), next: r => {
-    if (r === 'win') { P.silver += g; P.xie = (P.xie || 0) + 3; jlog('江湖', `接刺客坊委託暗殺${s}長老`); save(); modal(`<h2 class="brush">得手</h2><p>煙雨樓送來 ${g} 兩。邪 ＋3。</p><button class="btn" onclick="closeModal();showHub()">好</button>`); }
+    if (r === 'win') { g = Math.round(g * incomeMul()); P.silver += g; P.xie = (P.xie || 0) + 3; jlog('江湖', `接刺客坊委託暗殺${s}長老`); save(); modal(`<h2 class="brush">得手</h2><p>煙雨樓送來 ${g} 兩。邪 ＋3。</p><button class="btn" onclick="closeModal();showHub()">好</button>`); }
     else showHub();
   } }); };
 }
@@ -8409,7 +8415,7 @@ function riotSmashGo(t) {
 function smashOwned() { const r = []; Object.keys(P.smash || {}).forEach(c => Object.keys(P.smash[c]).forEach(t => { if (P.smash[c][t].own) r.push([c, t]); })); return r; }
 function smashMonthly() {
   const own = smashOwned(); if (!own.length) return;
-  let sum = 0; own.forEach(([c, t]) => { sum += SMASH_FEE[t] + P.lv * 10; });
+  let sum = 0; own.forEach(([c, t]) => { sum += Math.round((SMASH_FEE[t] + P.lv * 10) * incomeMul()); });
   P.silver += sum; P.newsQ.push(`各處場子送來保護費，共 ${sum} 兩。`);
   own.forEach(([c, t]) => { if (Math.random() < 0.1 && !P.eventQ.some(e => e.k === 'smashBack')) P.eventQ.push({ k: 'smashBack', c, t }); });
 }
