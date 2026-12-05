@@ -6044,7 +6044,7 @@ function battleEnd() {
   const msUps = [];
   Object.entries(counts).forEach(([n, k]) => { const m = gainMastery(P, n, 2 * k); if (m) msUps.push(m); });
   if (pu.xin <= 0) P.xinZero = (P.xinZero || 0) + 1;
-  if (B.mode !== '比武') { P.hp = clamp(pu.hp, 1, P.maxhp); P.xin = pu.xinNeg != null ? pu.xinNeg : clamp(pu.xin, 0, xinMax(P)); } // 比武是切磋：氣血、心境都回到開打前
+  if (B.mode !== '比武') { P.hp = clamp(pu.hp - (pu.hpBonus || 0), 1, P.maxhp); P.xin = pu.xinNeg != null ? pu.xinNeg : clamp(pu.xin, 0, xinMax(P)); } // 比武是切磋：氣血、心境都回到開打前
   const socialHTML = (r === 'win' || r === 'lose' || r === 'flee') && !(r === 'lose' && (B.suicide || (B.mode === '生死' && !B.yielded))) ? afterBattleSocial(B) : '';
   P.train = 3; P.tokens = {};
   let html = '';
@@ -8664,7 +8664,7 @@ function zhAdd(n, why) {
 const XIN_NEG_ST = ['生氣', '遲緩', '混亂', '目盲', '繳械', '封鎖', '震懾', '外傷', '內傷', '纏住'];
 (function () {
   const pu = window.playerUnit;
-  window.playerUnit = function (p) { const u = pu.apply(this, arguments); if (typeof P !== 'undefined' && p === P && P.xin < 0) { u.xinNeg = P.xin; u.xin = 10; } return u; };
+  window.playerUnit = function (p) { const u = pu.apply(this, arguments); if (typeof P !== 'undefined' && p === P) { u.hpBonus = Math.max(0, u.maxhp - P.maxhp); if (P.xin < 0) { u.xinNeg = P.xin; u.xin = 10; } } return u; };
   const BP = Battle.prototype, ts = BP.turnStart;
   BP.turnStart = function (u) {
     if (!this._negDone) { this._negDone = 1; const p = this.all.find(x => x.isPlayer && x.xinNeg != null); if (p) { const k = Math.min(XIN_NEG_ST.length, Math.floor(-p.xinNeg / 10)); XIN_NEG_ST.slice(0, k).forEach(s => this.addSt(p, s, 99, true)); this.log(`你心境低落（${p.xinNeg}），整場戰鬥都提不起勁${k ? `：${XIN_NEG_ST.slice(0, k).join('、')}` : ''}。`, 'warn'); } }
