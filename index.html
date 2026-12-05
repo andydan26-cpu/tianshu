@@ -1563,7 +1563,7 @@ class Battle {
     if (t.st.護心 && t.hp - d <= 0) { d = t.hp - 1; delete t.st.護心; this.log(`護心鏡擋下致命一擊！`, 'big'); }
     if (t.isPlayer && t.hp - d <= 0 && typeof petSave === 'function' && petSave(this, t)) d = t.hp - 1;
     t.hp -= d; t.hurtAcc = (t.hurtAcc || 0) + d;
-    if (t.reviveLeft > 0 && t.hp <= 0) { t.reviveLeft--; t.reviveN = (t.reviveN || 0) + 1; t.maxhp *= 2; t.hp = t.maxhp; ATTRS.forEach(k => t.a[k] += 3); this.log(`${t.name} 倒下又站了起來！（第 ${t.reviveN} 次被打趴，還要再打趴 ${t.reviveLeft + 1} 次）氣血上限翻倍到 ${t.maxhp}、全屬性 ＋3！`, 'big'); }
+    if (t.reviveLeft > 0 && t.hp <= 0) { t.reviveLeft--; t.reviveN = (t.reviveN || 0) + 1; t.maxhp *= (t.reviveMul || 2); t.hp = t.maxhp; ATTRS.forEach(k => t.a[k] += (t.reviveAttr ?? 3)); this.log(`${t.name} 倒下又站了起來！（第 ${t.reviveN} 次被打趴，還要再打趴 ${t.reviveLeft + 1} 次）氣血上限翻倍到 ${t.maxhp}、全屬性 ＋3！`, 'big'); }
     this.log(`${t.name} 受到 ${d} 傷害${absorbed ? `（護體擋下 ${absorbed}）` : ''}。`, t.side === 'ally' ? 'hurt' : 'dmg');
     this.onEvent('hurt', { u: t, d, crit: false });
     if (t.st.反彈 && u !== t && !o.reflect) { const r = Math.round(d * 0.5); if (r) { this.log(`${t.name} 劍意反彈 ${r}！`, 'combo'); this.applyDamage(t, u, r, { flat: 1, reflect: 1 }); } }
@@ -8542,6 +8542,84 @@ function grudgeFight(id, how, after) {
     if (r < 0.12) P.eventQ.push({ k: 'grudge', id, how: 'meet' }); else if (r < 0.2) P.eventQ.push({ k: 'grudge', id, how: 'visit' });
   };
   const e = window.siegeEvent; window.siegeEvent = function (ev) { if (ev.k === 'grudge') { grudgeFight(ev.id, ev.how); return true; } return e.apply(this, arguments); };
+})();
+
+// ───────── 仙人追殺 ─────────
+const XIAN = [null,
+  { n: '散仙・青雲子', at: 100, t: '屠仙' }, { n: '地仙・赤松子', at: 130, t: '弒地仙' }, { n: '神仙・紫陽真人', at: 160, t: '伐神仙' },
+  { n: '天仙・太乙真人', at: 200, t: '斬天仙' }, { n: '金仙・九霄真君', at: 250, t: '誅金仙' }];
+const XIAN_FINAL = '天道無極';
+function xianTier() { let k = 0; for (let i = 1; i <= 5; i++) if ((P.xie || 0) >= XIAN[i].at) k = i; return k; }
+function xianChance() { const x = P.xie || 0; return x < 100 ? 0 : Math.min(50, 5 + 3 * Math.floor((x - 100) / 10)); }
+function xianMake(k, final) {
+  const yrs = typeof monsterYears === 'function' ? monsterYears() : 0, lv = P.lv + k * 5 + yrs * 2;
+  const sect = pick(SECTS), e = makeEnemy(sect, '長老');
+  e.name = final ? `最終仙人・${XIAN_FINAL}` : XIAN[k].n; e.lv = lv; e.isBoss = 1; e.xianK = final ? 8 : k;
+  ATTRS.forEach(a => e.a[a] = Math.round((R(9, 14) + Math.floor(lv * 1.45)) * (1 + 2 * k)));
+  e.maxhp = e.hp = Math.round((80 + lv * 14) * (3 + 2 * k)); e.nei = 4;
+  const deck = CARD_DATA.S[sect].map(r => r[0]).filter(n => CARDS[n] && !isItem(CARDS[n])); e.deckSrc = deck.concat(['吐納']); e.mastery = {}; e.deckSrc.forEach(n => e.mastery[n] = 1000);
+  if (k >= 4) { e.reviveLeft = final ? 2 : 1; e.reviveMul = 1; e.reviveAttr = 0; }
+  const es = [e];
+  if (k >= 3) for (let i = 0; i < 2; i++) { const c = makeEnemy(sect, '弟子'); c.name = `${final ? '天道' : XIAN[k].n.split('・')[1]}座下仙童`; c.lv = lv - 5; ATTRS.forEach(a => c.a[a] = (R(9, 14) + Math.floor(c.lv * 1.45)) * 2); c.maxhp = c.hp = (80 + c.lv * 14) * 2; c.nei = 3; es.push(c); }
+  return es;
+}
+function xianMonthly() {
+  if (P.dead || P.eventQ.some(e => e.k === 'xian')) return;
+  if (P.xianFinal === 1) { P.xianFinal = 2; P.eventQ.unshift({ k: 'xian', final: 1 }); return; }
+  const k = xianTier(); if (!k) return;
+  if (Math.random() * 100 < xianChance()) P.eventQ.unshift({ k: 'xian', tier: k });
+}
+function xianEvent(ev) {
+  const final = !!ev.final, k = final ? 8 : (ev.tier || xianTier() || 1);
+  const es = xianMake(k, final), e = es[0], solo = Math.random() * 100 < Math.min(90, 3 * Math.max(0, e.lv - P.lv));
+  const abil = ['每回合回血 5%', '不會混亂、昏睡，心境不會崩', '帶 2 名仙童', `倒下會滿血復活${final ? '（要打倒 3 次）' : '一次'}`, '每回合淨化負面狀態'].slice(0, Math.min(5, k)).join('；');
+  const lose = final || k >= 5 ? '誅殺（遊戲結束）' : k === 4 ? '被鎮壓 3 年（邪值歸零、屬性減半，江湖照常過 3 年）' : '廢去武功（熟練度歸入門、屬性減半、兩項傷殘）';
+  modal(`<h2 class="brush" style="color:var(--red)">${final ? '天道降臨' : '仙人下凡'}</h2><p>${final ? `天空裂開一道金縫，【${e.name}】踏雲而下：「斬了五仙，你已逆天。今日由本座親手了結。」` : `祥雲蔽日，【${e.name}】自天而降：「${P.name}，你殺孽太重（邪 ${P.xie}），今日奉天命除魔！」`}</p>
+    <p class="muted">Lv ${e.lv}｜氣血 ${e.maxhp}｜${abil}</p><p>${solo ? '<b>仙人以仙法隔開眾人：「此戰，你一人來。」（不能帶隊友）</b>' : '隊友可以一起應戰。'}不能逃。</p><p class="muted">打輸：${lose}</p>
+    <button class="btn red" id="xgo">應戰</button>`);
+  $('#xgo').onclick = () => { closeModal(); startBattle({ meet: '團戰', enemies: es, allies: solo ? [] : (typeof teamAllies === 'function' ? teamAllies(3) : []), mode: '一般', canFlee: false, title: final ? '逆天之戰' : `${XIAN[k].n}降世`, field: '懸崖', enemiesInfo: info(es), rewardPool: false, next: r => r === 'win' ? xianWin(k, final) : xianLose(k, final) }); };
+  return true;
+}
+function xianWin(k, final) {
+  if (final) { P.flags.逆天成魔 = 1; P.newsQ.push(`${P.name}斬落天道無極，江湖從此再無仙人。`); save(); return playEndings('逆天成魔'); }
+  P.xie = Math.max(0, (P.xie || 0) - 30); ATTRS.forEach(a => P.a[a] += k);
+  P.titles = P.titles || []; if (!P.titles.includes(XIAN[k].t)) P.titles.push(XIAN[k].t);
+  P.xianWon = P.xianWon || {}; P.xianWon[k] = (P.xianWon[k] || 0) + 1; if (k === 5 && !P.xianFinal) P.xianFinal = 1;
+  P.newsQ.push(`${P.name}竟然打敗了${XIAN[k].n}！人稱「${XIAN[k].t}」。`); jlog('大事', `擊敗${XIAN[k].n}`);
+  const pool = cardList(c => c.r === '神' && !isItem(c) && !c.fx.locked);
+  const card = pool.length ? pick(pool).n : null, wt = randGearType();
+  save();
+  modal(`<h2 class="brush">${XIAN[k].n}敗了</h2><p>仙人化作一道流光散去，留下一顆仙丹與遺物。</p><p>邪 −30、全屬性永久 ＋${k}、得到稱號「${XIAN[k].t}」。${k === 5 ? '<br><b style="color:var(--red)">天邊雷聲隆隆……有更可怕的存在注意到你了。</b>' : ''}</p><p>仙人遺物，二選一：</p>
+    <div class="col" style="gap:6px">${card ? `<button class="btn" onclick="learnOrMastery('${card}');closeModal();toast('得到神品招式【${card}】');showHub()">神品招式【${card}】</button>` : ''}<button class="btn" onclick="const g=giveGear(P,'${wt}','神');save();closeModal();toast('得到神兵【'+g.name+'】');showHub()">神兵（${wt}）</button></div>`);
+}
+function xianCripple() { Object.keys(P.mastery).forEach(n => P.mastery[n] = 0); ATTRS.forEach(a => P.a[a] = Math.max(1, Math.floor(P.a[a] / 2))); injAdd(); injAdd(); }
+function xianLose(k, final) {
+  if (final || k >= 5) { jlog('大事', `被${final ? XIAN_FINAL : XIAN[k].n}誅殺`); save(); return gameOver('xian'); }
+  P.hp = Math.max(1, Math.round(P.maxhp * 0.3));
+  if (k === 4) {
+    for (let i = 0; i < 36; i++) { Object.values(P.npcs).forEach(s => { if (s.alive) s.lv = (s.lv || 1) + 1 + (chance(0.5) ? 1 : 0); }); Object.values(P.genData || {}).forEach(d => { d.lv += 1 + (chance(0.5) ? 1 : 0); }); }
+    P.t.y += 3; P.xie = 0; ATTRS.forEach(a => P.a[a] = Math.max(1, Math.floor(P.a[a] / 2)));
+    P.newsQ.push(`${P.name}被太乙真人鎮壓於山下，三年後才重見天日。`); jlog('大事', '被太乙真人鎮壓 3 年'); save();
+    return modal(`<h2 class="brush">鎮壓三年</h2><p>太乙真人一掌把你壓在山下。三年寒暑過去，石縫裂開，你才爬了出來。</p><p>邪值歸零、全屬性減半。這三年江湖人物各自苦練，個個都變強了，秘境怪物也更兇了。</p><button class="btn" onclick="closeModal();showHub()">重見天日</button>`);
+  }
+  xianCripple(); P.xie = Math.max(0, (P.xie || 0) - 30); jlog('大事', `敗給${XIAN[k].n}，武功被廢`); save();
+  modal(`<h2 class="brush">武功被廢</h2><p>${XIAN[k].n}一指點在你丹田：「留你一命，好自為之。」</p><p>所有招式熟練度歸「入門」、全屬性減半、留下兩項傷殘。</p><button class="btn" onclick="closeModal();showHub()">……</button>`);
+}
+(function () {
+  ENDINGS.push({ id: '逆天成魔', r: '邪道', main: 1, c: () => fl('逆天成魔'), t: '你連斬五仙，最後連天道無極也倒在你腳下。從此天上地下再無一人能管你，江湖說書人不敢說你的名字，只敢叫你「那位」。' });
+  END_IDX['逆天成魔'] = ENDINGS[ENDINGS.length - 1];
+  const m = window.siegeMonthly; window.siegeMonthly = function () { if (m) m.apply(this, arguments); xianMonthly(); };
+  const ev = window.siegeEvent; window.siegeEvent = function (x) { if (x.k === 'xian') return xianEvent(x); return ev.apply(this, arguments); };
+  const BP = Battle.prototype, ts = BP.turnStart, as = BP.addSt, cx = BP.checkXin;
+  BP.turnStart = function (u) {
+    if (u && u.xianK && u.hp > 0) {
+      const h = Math.round(u.maxhp * 0.05); u.hp = Math.min(u.maxhp, u.hp + h); this.log(`${u.name} 仙氣流轉，回血 ${h}。`, 'dim');
+      if (u.xianK >= 5 && this.negCount(u)) { this.cleanseAll(u); this.log(`${u.name} 仙光一閃，淨化了身上所有負面狀態。`, 'dim'); }
+    }
+    return ts.apply(this, arguments);
+  };
+  BP.addSt = function (u, k) { if (u && u.xianK >= 2 && (k === '混亂' || k === '昏睡')) { this.log(`${u.name} 仙心不動，${k}無效。`, 'dim'); return; } return as.apply(this, arguments); };
+  BP.checkXin = function (t) { if (t && t.xianK >= 2 && t.xin <= 0) { t.xin = Math.round((t.xinMax || 100) * 0.3); this.log(`${t.name} 道心堅定，心境不崩。`, 'big'); return; } return cx.apply(this, arguments); };
 })();
 
 ;
