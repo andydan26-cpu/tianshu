@@ -2165,7 +2165,7 @@ function monthly() {
     const r = Math.random();
     if (r < 0.25 && !P.npcs[a].spouse && !P.npcs[b].spouse && npcGender(P, a) !== npcGender(P, b) && !npcData(P, a).child && !npcData(P, b).child) {
       P.npcs[a].spouse = b; P.npcs[b].spouse = a; news.push(`江湖喜訊：【${na}】與【${nb}】成親了！`);
-      [a, b].forEach(x => { if (P.npcs[x].fav >= 60 && canRomance(P, x)) { P.xin = Math.max(0, P.xin - 10); news.push(`你暗自神傷：原來【${npcName(P, x)}】心有所屬……心境 −10。`); } });
+      [a, b].forEach(x => { if (P.npcs[x].fav >= 60 && canRomance(P, x)) { P.xin = Math.max(-100, P.xin - 10); news.push(`你暗自神傷：原來【${npcName(P, x)}】心有所屬……心境 −10。`); } });
     } else if (r < 0.5) { if (!P.rivals.some(v => v.includes(a) && v.includes(b))) P.rivals.push([a, b]); news.push(`【${na}】與【${nb}】結下樑子，揚言要決一死戰。`); }
     else if (r < 0.75) news.push(`【${na}】的錢袋被【${nb}】摸走了，兩人在街上追了半個城。`);
     else {
@@ -2324,7 +2324,7 @@ function storyAPI(id, done) {
     P, npc: P.npcs[id], id,
     fav: n => addFav(P, id, n), zh: n => P.zheng += n, xi: n => P.xie += n, silver: n => P.silver = Math.max(0, P.silver + n),
     card: n => { P.coll[n] = P.coll[n] || 1; P.mastery[n] = P.mastery[n] || 0; if (!P.deck.includes(n) && P.deck.length < deckLimit(P)) P.deck.push(n); },
-    item: (n, k) => P.items[n] = (P.items[n] || 0) + k, attr: (k, n) => P.a[k] = Math.max(0, P.a[k] + n), xin: n => P.xin = clamp(P.xin + n, 0, 100),
+    item: (n, k) => P.items[n] = (P.items[n] || 0) + k, attr: (k, n) => P.a[k] = Math.max(0, P.a[k] + n), xin: n => P.xin = clamp(P.xin + n, -100, 100),
     hp: n => P.hp = clamp(P.hp + n, 1, P.maxhp), maxhp: n => { P.maxhp += n; P.hp += n; },
     mast: (t, n) => { const pool = P.deck.filter(c => CARDS[c].t === t); if (pool.length) gainMastery(P, pick(pool), n); },
     flag: k => P.flags[k] = 1, oath: () => P.npcs[id].flags.oath = 1, love: () => P.npcs[id].flags.love = 1, disc: () => P.npcs[id].flags.disc = 1,
@@ -2550,7 +2550,7 @@ function roadEvent(from, dest) {
     if (roll < 0.45) { const n = R(2, 3); es = []; for (let i = 0; i < n; i++) es.push(makeEnemy('山賊', '山賊')); title = '路遇山賊幫'; zheng = 2; }
     else if (roll < 0.75) { const pool = L.mobs || ['野狗', '樹妖', '狐妖']; const n = R(1, 2); es = []; for (let i = 0; i < n; i++) es.push(makeEnemy(pick(pool), '山賊', { hpAdd: P.lv * 3 })); title = '荒郊野獸'; }
     else { const s = L.type === 'gate' ? P.loc : pick(SECTS.filter(x => x !== P.sect)); es = [makeEnemy(s, '弟子'), makeEnemy(s, '弟子')]; title = `與${s}弟子起衝突`; }
-    if (es.some(e => e.name.includes('狗')) && P.talents.includes('怕狗')) { P.xin = Math.max(0, P.xin - 30); toast('是狗！你嚇得腿軟，心境 −30'); }
+    if (es.some(e => e.name.includes('狗')) && P.talents.includes('怕狗')) { P.xin = Math.max(-100, P.xin - 30); toast('是狗！你嚇得腿軟，心境 −30'); }
     const al = teamAllies(2);
     modal(`<h2 class="brush">半路殺出！</h2><p>往${dest}的路上，${title === '路遇山賊幫' ? '一群山賊跳出來：「此山是我開，此樹是我栽！」' : title === '荒郊野獸' ? '草叢裡竄出野獸，眼冒綠光。' : `幾個門派弟子攔路：「看你不順眼！」`}</p><div class="row"><button class="btn red" id="rf">開打</button></div>`);
     $('#rf').onclick = () => { closeModal(); startBattle({ meet: '團戰', enemies: es, allies: al, mode: '一般', field: roadField(dest), title: `荒郊野外・${title}`, enemiesInfo: info(es), zheng, next: r => { if (r !== 'win' && title === '路遇山賊幫' && P.mount && MOUNTS[P.mount] && !MOUNTS[P.mount].safe) { lifeMsg(`山賊把你的${P.mount}牽走了！`); jlog('日常', `${P.mount}被山賊搶走`); P.mount = null; } arrive(); } }); };
@@ -2709,7 +2709,7 @@ function storyMonthly() {
   });
   // 走火
   const held = tsHeld();
-  if (held.length > 3 && !held.some(e => e.g === '中宮') && !(P.flags && P.flags.藥王月 === now)) { const d = 10 * (held.length - 3); P.xin = Math.max(0, P.xin - d); news.push(`你同時修練 ${held.length} 卷天書，真氣亂竄，心境 −${d}（中宮總綱或藥王可解）。`); }
+  if (held.length > 3 && !held.some(e => e.g === '中宮') && !(P.flags && P.flags.藥王月 === now)) { const d = 10 * (held.length - 3); P.xin = Math.max(-100, P.xin - d); news.push(`你同時修練 ${held.length} 卷天書，真氣亂竄，心境 −${d}（中宮總綱或藥王可解）。`); }
   // 正邪勢力
   S.balance += R(-6, 6);
   const W = S.war;
@@ -3029,7 +3029,7 @@ function qlRisk(after) {
   const opts = ['scam', 'brawl', 'press']; if (spouses.length) opts.push('wife', 'wife');
   const k = pick(opts);
   if (k === 'wife') {
-    const s = pick(spouses); addFav(P, s, -10); P.xin = Math.max(0, P.xin - 10); save();
+    const s = pick(spouses); addFav(P, s, -10); P.xin = Math.max(-100, P.xin - 10); save();
     return modal(`<h2 class="brush">伴侶找上門！</h2><p>【${esc(npcName(P, s))}】踹開包廂的門，手上拎著擀麵棍：「好啊，原來你在這裡！」</p><p class="muted">${esc(npcName(P, s))} 好感 −10、心境 −10。</p><button class="btn" onclick="closeModal();_qlAfter()">灰溜溜回家</button>${jiujuan('flee')}`), void 0;
   }
   if (k === 'scam') {
@@ -3084,7 +3084,7 @@ function qlCouplet() {
       P.qlCharm = P.qlCharm || {}; const key = P.loc + '@' + mIndex(P.t);
       if (ok === 3) { if (P.qlCharm[key]) toast('三題全對，滿堂喝采！不過這個月在這裡已經露過臉，魅力不再增加'); else { P.qlCharm[key] = 1; P.a.魅力 += 1; toast('三題全對，滿堂喝采！魅力 ＋1'); } }
       else if (ok === 2) toast('對中 2 題，眾人拍手，但還不夠驚艷');
-      else { P.xin = Math.max(0, P.xin - 5); toast(`只對中 ${ok} 題，罰酒三杯，心境 −5`); }
+      else { P.xin = Math.max(-100, P.xin - 5); toast(`只對中 ${ok} 題，罰酒三杯，心境 −5`); }
       save(); closeModal(); return qlRisk(showQL);
     }
     const [up, opts, ans] = qs[k]; const idx = shuffle([0, 1, 2]);
@@ -3331,7 +3331,7 @@ function homeMonthly() {
   if (bLv('煉丹房')) { P.items.金創藥 = (P.items.金創藥 || 0) + bLv('煉丹房'); }
   if (bLv('鍊器坊') && chance(bLv('鍊器坊') * 0.1 + h.ds.filter(d => d.job === '鍊兵').length * 0.05)) { const g = giveGear(P, randGearType(), ['凡', '良', '精'][bLv('鍊器坊') - 1], false); news.push(`鍊器坊打造出【${g.name}】（${g.r}品）。`); }
   if (bLv('嘴砲堂') && !hasRule('禁止嘴砲')) P.xin = Math.min(xinMax(P), P.xin + 2 * bLv('嘴砲堂'));
-  if (hasRule('每日晨練')) P.xin = Math.max(0, P.xin - 3);
+  if (hasRule('每日晨練')) P.xin = Math.max(-100, P.xin - 3);
   if (hasRule('禁殺生')) P.zheng += 1;
   // 弟子成長、忠誠、叛逃
   let em = 1; if (hasRule('弱肉強食')) em *= 1.5; if (hasRule('弟子不得經商')) em *= 1.3; if (hasRule('每日晨練')) em *= 1.3; if (hasRule('尊師重道')) em *= 0.8;
@@ -4280,7 +4280,7 @@ function alcFreeGo() {
   if (!alcPay()) return; sel.forEach(s => P.mats[s]--); const up = craftGain(P.alc, 3);
   const o = R(0, 3); let msg;
   if (o === 0) { P.flags.臉黑 = mIndex(P.t) + 1; P.a.魅力 = Math.max(0, P.a.魅力 - 3); msg = '轟！爆爐了。你的臉黑得像鍋底，魅力 −3（一個月後恢復）。'; }
-  else if (o === 1) { P.xin = Math.max(0, P.xin - 20); msg = '煉出一顆粉紅色藥丸，你好奇吃了一口，笑到岔氣三個時辰。心境 −20。'; }
+  else if (o === 1) { P.xin = Math.max(-100, P.xin - 20); msg = '煉出一顆粉紅色藥丸，你好奇吃了一口，笑到岔氣三個時辰。心境 −20。'; }
   else if (o === 2) { const n = pick(['小還丹', '九花玉露丸', '蒙汗藥', '迷魂香']); P.items[n] = (P.items[n] || 0) + 1; msg = `歪打正著，竟然煉出一顆【${n}】！`; }
   else { P.silver += 50; msg = '爐底結出一錠金子……這是煉丹還是煉金？＋50 兩。'; }
   save(); closeModal(); modal(`<h2 class="brush">怪藥</h2><p>${msg}</p><p class="muted">煉丹經驗 ＋3${up}</p><button class="btn" onclick="closeModal();showAlchemy()">返回</button>`);
@@ -4588,7 +4588,7 @@ function teaInt(a) {
   if (a === 'honest') { P.zheng += 3; addFav(P, 'ztz', 5); P.newsMe++; jlog('江湖', '接受江湖小報專訪，老老實實說了自己的事'); save(); return modal(`<h2 class="brush">頭版</h2><p>下一期江湖小報頭版：「${esc(P.name)}：我沒那麼厲害，只是運氣好」。讀者說這是近年最誠實的江湖人。正 ＋3、張鐵嘴好感 ＋5。</p><button class="btn" onclick="closeModal();showTeahouse()">好</button>`); }
   fateWheel('吹牛', '魅力', r => {
     if (r >= 2) { P.a.魅力 += 2; P.newsMe++; jlog('江湖', '在江湖小報專訪吹了個大牛，沒人拆穿'); save(); modal(`<h2 class="brush">頭版</h2><p>「${esc(P.name)}：一招擊退十大高手」——全城都在傳。魅力 ＋2。</p><button class="btn" onclick="closeModal();showTeahouse()">好</button>`); }
-    else { P.a.魅力 = Math.max(0, P.a.魅力 - 2); P.xin = Math.max(0, P.xin - 10); jlog('江湖', '專訪吹牛被讀者拆穿，成了笑話'); save(); modal(`<h2 class="brush">穿幫了</h2><p>讀者來信：「他說一招擊退十大高手，可是上禮拜我看到他被一隻鵝追著跑。」魅力 −2、心境 −10。</p><button class="btn" onclick="closeModal();showTeahouse()">丟臉</button>`); }
+    else { P.a.魅力 = Math.max(0, P.a.魅力 - 2); P.xin = Math.max(-100, P.xin - 10); jlog('江湖', '專訪吹牛被讀者拆穿，成了笑話'); save(); modal(`<h2 class="brush">穿幫了</h2><p>讀者來信：「他說一招擊退十大高手，可是上禮拜我看到他被一隻鵝追著跑。」魅力 −2、心境 −10。</p><button class="btn" onclick="closeModal();showTeahouse()">丟臉</button>`); }
   });
 }
 
@@ -5602,7 +5602,7 @@ function readBook() {
   fateWheel('書院讀書', '悟性', r => {
     const g = [0, 0, 1, 1, 2][r];
     P.a.悟性 += g;
-    if (r === 0) { P.xin = Math.max(0, P.xin - 10); toast('讀到睡著，被夫子罰站。心境 −10'); }
+    if (r === 0) { P.xin = Math.max(-100, P.xin - 10); toast('讀到睡著，被夫子罰站。心境 −10'); }
     else if (r === 1) toast('有讀沒有懂……悟性沒變。');
     else toast(`茅塞頓開！悟性 ＋${g}`);
     showHub();
@@ -6044,7 +6044,7 @@ function battleEnd() {
   const msUps = [];
   Object.entries(counts).forEach(([n, k]) => { const m = gainMastery(P, n, 2 * k); if (m) msUps.push(m); });
   if (pu.xin <= 0) P.xinZero = (P.xinZero || 0) + 1;
-  if (B.mode !== '比武') { P.hp = clamp(pu.hp, 1, P.maxhp); P.xin = clamp(pu.xin, 0, xinMax(P)); } // 比武是切磋：氣血、心境都回到開打前
+  if (B.mode !== '比武') { P.hp = clamp(pu.hp, 1, P.maxhp); P.xin = pu.xinNeg != null ? pu.xinNeg : clamp(pu.xin, 0, xinMax(P)); } // 比武是切磋：氣血、心境都回到開打前
   const socialHTML = (r === 'win' || r === 'lose' || r === 'flee') && !(r === 'lose' && (B.suicide || (B.mode === '生死' && !B.yielded))) ? afterBattleSocial(B) : '';
   P.train = 3; P.tokens = {};
   let html = '';
@@ -6089,7 +6089,7 @@ function battleEnd() {
       const opts = [
         () => { P.a.魅力 = Math.max(0, P.a.魅力 - loseCharm); return `${foe.name} 當眾把你罵得狗血淋頭：「就這點本事也敢出來混？」魅力再 −${loseCharm}。`; },
         () => { const t = Math.floor(P.silver * 0.3); P.silver -= t; return `${foe.name} 搜走你的錢袋：「這是學費。」銀兩 −${t}。`; },
-        () => { P.xin = Math.max(0, P.xin - 20); return `${foe.name} 逼你跪下磕三個響頭。心境 −20。`; },
+        () => { P.xin = Math.max(-100, P.xin - 20); return `${foe.name} 逼你跪下磕三個響頭。心境 −20。`; },
         () => { const own = Object.entries(P.items).filter(([, k]) => k > 0); if (!own.length) { P.a.魅力 = Math.max(0, P.a.魅力 - 2); return `${foe.name} 搜身沒搜到東西，罵你窮鬼。魅力 −2。`; } const [n] = pick(own); P.items[n]--; return `${foe.name} 從你身上搜走了【${n}】。`; },
       ];
       html += `<p style="color:var(--red)"><b>投降受辱：</b>${pick(opts)()}</p>${jiujuan('yield')}`;
@@ -6241,7 +6241,7 @@ function realmNode(f, i) {
   const mob = () => pick(R_.mobs);
   if (node.t === '戰') {
     const n = f < 2 ? 1 : R(1, 2); const es = []; for (let k = 0; k < n; k++) { const m = f < 2 ? pick(['山賊', '樹妖', '狐妖']) : mob(); es.push(m === '山賊' ? makeEnemy('山賊', '山賊') : makeEnemy(m, '山賊', { hpAdd: f * 6 })); }
-    if (es.some(e => e.name.includes('狗')) && P.talents.includes('怕狗')) { P.xin = Math.max(0, P.xin - 30); toast('是狗！你嚇得腿軟，心境 −30'); }
+    if (es.some(e => e.name.includes('狗')) && P.talents.includes('怕狗')) { P.xin = Math.max(-100, P.xin - 30); toast('是狗！你嚇得腿軟，心境 −30'); }
     startBattle({ meet: '秘境', allies: teamAllies(1), enemies: es, mode: '一般', title: `${R_.name}・第 ${f + 1} 層`, enemiesInfo: info(es), realm: 1, next: r => realmAfter(r) });
   } else if (node.t === '精') {
     const s = pick(SECTS); const e = scaleTo(makeEnemy(s, '弟子'), P.lv + 1, 55 + P.lv * 8 + f * 5); e.name = `${s}叛徒・${e.name.split('・')[1]}`;
@@ -6282,7 +6282,7 @@ function realmBoss(R_) {
 function realmAfter(r) { if (r === 'win') { if (P.realm) { P.realm.pend = null; const md = matDrop((P.realm.f || 0) + 1, false); if (md) toast(md); save(); } showRealm(); } else { P.realm = null; showHub(); } }
 function realmEvent(f, back) {
   const evs = [
-    () => modal(`<h2 class="brush">古洞石壁</h2><p>石壁上刻滿看不懂的字，好像是某種武功心法。</p><div class="row"><button class="btn" id="e1">參悟（悟性判定）</button><button class="btn ghost" id="e2">不看了</button></div>`) && ($('#e1').onclick = () => { closeModal(); fateWheel('參悟石壁', '悟性', r => { if (r === 4) { rewardPick('<h2 class="brush">大吉！</h2><p>你看懂了一門武功。</p>', { enemiesInfo: [], rarityW: { 凡: 0, 良: 40, 精: 45, 絕: 15, 神: 0 } }, back); return; } if (r === 3) { const n = pick(P.deck); gainMastery(P, n, 30); toast(`有所領悟，【${n}】熟練度 ＋30`); } if (r === 1) { P.xin = Math.max(0, P.xin - 15); toast('看到頭昏眼花，心境 −15'); } if (r === 0) { P.hp = Math.max(1, P.hp - Math.round(P.maxhp * 0.2)); toast('真氣逆行，走火入魔！氣血 −20%'); } if (r === 2) toast('什麼都沒看懂。'); back(); }); }, $('#e2').onclick = () => { closeModal(); back(); }),
+    () => modal(`<h2 class="brush">古洞石壁</h2><p>石壁上刻滿看不懂的字，好像是某種武功心法。</p><div class="row"><button class="btn" id="e1">參悟（悟性判定）</button><button class="btn ghost" id="e2">不看了</button></div>`) && ($('#e1').onclick = () => { closeModal(); fateWheel('參悟石壁', '悟性', r => { if (r === 4) { rewardPick('<h2 class="brush">大吉！</h2><p>你看懂了一門武功。</p>', { enemiesInfo: [], rarityW: { 凡: 0, 良: 40, 精: 45, 絕: 15, 神: 0 } }, back); return; } if (r === 3) { const n = pick(P.deck); gainMastery(P, n, 30); toast(`有所領悟，【${n}】熟練度 ＋30`); } if (r === 1) { P.xin = Math.max(-100, P.xin - 15); toast('看到頭昏眼花，心境 −15'); } if (r === 0) { P.hp = Math.max(1, P.hp - Math.round(P.maxhp * 0.2)); toast('真氣逆行，走火入魔！氣血 −20%'); } if (r === 2) toast('什麼都沒看懂。'); back(); }); }, $('#e2').onclick = () => { closeModal(); back(); }),
     () => modal(`<h2 class="brush">受傷的獵戶</h2><p>路邊躺著一個腿受傷的獵戶，身上掛著錢袋。</p><div class="row"><button class="btn" id="e1">幫他包紮（正 ＋5）</button><button class="btn red" id="e2">搶他錢袋（邪 ＋5）</button></div>`) && ($('#e1').onclick = () => { P.zheng += 5; closeModal(); fateWheel('好人有好報？', '福緣', r => { const s = [0, 0, 5, 20, 50][r]; P.silver += s; toast(s ? `獵戶塞給你 ${s} 兩答謝！` : '獵戶道謝後一拐一拐地走了。'); back(); }); }, $('#e2').onclick = () => { P.xie += 5; P.silver += 25; closeModal(); toast('搶到 25 兩。九卷：「嘎，你好壞。」'); back(); }),
     () => { const qs = [['什麼東西越洗越髒？', ['水', '衣服', '良心'], 0], ['江湖上什麼人最多？', ['劍客', '嘴砲的人', '路人'], 1], ['天下武功，唯什麼不破？', ['快', '嘴', '錢'], 0]]; const q = pick(qs); modal(`<h2 class="brush">狐仙出題</h2><p>一隻白狐蹲在石上：「答對了有賞，答錯了嘛……」</p><p><b>${q[0]}</b></p><div class="row">${q[1].map((a, i) => `<button class="btn" onclick="closeModal();if(${i}===${q[2]}){P.silver+=30;P.xin=Math.min(xinMax(P),P.xin+10);toast('答對了！賞 30 兩，心境 ＋10')}else{P.xin=Math.max(0,P.xin-15);toast('白狐咯咯笑：「笨！」心境 −15')};showRealm()">${a}</button>`).join('')}</div>`); },
     () => modal(`<h2 class="brush">溫泉</h2><p>山谷間冒著熱氣的溫泉。</p><button class="btn" id="e1">泡一下（氣血回復 50%、心境 ＋20）</button>`) && ($('#e1').onclick = () => { P.hp = Math.min(P.maxhp, P.hp + Math.round(P.maxhp * 0.5)); P.xin = Math.min(xinMax(P), P.xin + 20); closeModal(); back(); }),
@@ -6900,7 +6900,7 @@ function wenQuiz(k, fest) {
 function wenAns(ok, k, fest) {
   let msg;
   if (ok) { const g = 30 + P.lv * 4; P.silver += g; msg = `答對了！賞銀 ${g} 兩。`; if (chance(0.15)) { P.a.悟性++; msg += '悟性 ＋1！'; } }
-  else { P.xin = Math.max(0, P.xin - 5); msg = `答錯了，旁邊的書生笑得前仰後合。心境 −5。${k === 'cpl' ? '（不過九卷說你的答案比較好笑）' : ''}`; }
+  else { P.xin = Math.max(-100, P.xin - 5); msg = `答錯了，旁邊的書生笑得前仰後合。心境 −5。${k === 'cpl' ? '（不過九卷說你的答案比較好笑）' : ''}`; }
   save(); modal(`<h2 class="brush">${ok ? '妙！' : '噗——'}</h2><p>${msg}</p><button class="btn" onclick="${fest ? 'closeModal();window._festBack&&_festBack()' : 'closeModal();showHub()'}">好</button>`);
 }
 // 五子棋 9×9
@@ -6934,7 +6934,7 @@ function goMove(i) {
 function goEnd(w) {
   GO.over = 1; let msg;
   if (w === 1) { const g = 50 + P.lv * 5; P.silver += g; msg = `你贏了！對手拱手認輸，送你 ${g} 兩。`; if (chance(0.15)) { P.a.悟性++; msg += '悟性 ＋1！'; } }
-  else if (w === 2) { P.xin = Math.max(0, P.xin - 5); msg = '你輸了。對手搖著扇子：「承讓。」心境 −5。'; }
+  else if (w === 2) { P.xin = Math.max(-100, P.xin - 5); msg = '你輸了。對手搖著扇子：「承讓。」心境 −5。'; }
   else msg = '和棋。';
   save(); goDraw(msg);
 }
@@ -7669,7 +7669,7 @@ function riotRant() {
     let t;
     if (r >= 3) { const g = (r === 4 ? 120 : 60) + P.lv * 5; P.silver += g; const zui = P.deck.filter(n => CARDS[n] && CARDS[n].t === '嘴砲'); let ms = ''; if (zui.length) { const n = pick(zui); gainMastery(P, n, r === 4 ? 25 : 12); ms = `【${n}】熟練度提升。`; } t = `你站上茶攤罵遍朝政、門派、房價，圍觀群眾越聚越多，叫好聲不斷。打賞 ${g} 兩。${ms}`; }
     else if (r === 2) t = '你罵了半天，路人看你一眼就走了。';
-    else { P.xin = Math.max(0, P.xin - 10); t = '雞蛋、爛菜葉從四面八方飛來。心境 −10。'; if (r === 0) { addWanted(1, '妖言惑眾'); t += '官府說你妖言惑眾，懸賞 ＋1！'; } }
+    else { P.xin = Math.max(-100, P.xin - 10); t = '雞蛋、爛菜葉從四面八方飛來。心境 −10。'; if (r === 0) { addWanted(1, '妖言惑眾'); t += '官府說你妖言惑眾，懸賞 ＋1！'; } }
     save(); modal(`<h2 class="brush">嘴砲遊街</h2><p>${t}</p><button class="btn" onclick="closeModal();showHub()">好</button>`);
   });
 }
@@ -7818,7 +7818,7 @@ function hermitAct(id) {
   if (id === 'dushe') {
     if (!needAP() || !once()) return;
     modal(`<h2 class="brush">毒舌翁</h2><p>「${pick(['你這張臉，鏡子看了都想辭職。', '練了這麼久就這德性？你師父知道會哭。', '你的武功跟你的人生一樣，毫無建樹。', '就你？回去種田吧，田都嫌你。'])}」</p><div class="row" style="gap:6px"><button class="btn" id="d1">忍住不回嘴</button><button class="btn red" id="d2">罵回去</button></div>`);
-    $('#d1').onclick = () => { spendAP(1); P.xin = Math.max(0, P.xin - 20); S.prog++; if (S.prog >= 3) return hermitReward(id); back(`你咬牙忍住了。（${S.prog}/3，心境 −20）`); };
+    $('#d1').onclick = () => { spendAP(1); P.xin = Math.max(-100, P.xin - 20); S.prog++; if (S.prog >= 3) return hermitReward(id); back(`你咬牙忍住了。（${S.prog}/3，心境 −20）`); };
     $('#d2').onclick = () => { spendAP(1); S.prog = 0; back('你罵回去，痛快！但老頭冷笑：「重來。」（進度歸零）'); };
     return;
   }
@@ -7847,7 +7847,7 @@ function hermitAct(id) {
   }
   if (id === 'shijian') { if (S.prog >= 1) return hermitReward(id); return back('舊劍還沒找到。劍冢入口附近應該有線索。'); }
   if (id === 'saodi') { if (!needAP() || !once()) return; spendAP(1); S.prog++; if (S.prog >= 4) return hermitReward(id); return back(`你掃了一整天落葉。（${S.prog}/4）掃著掃著，手掌好像有點感覺了。`); }
-  if (id === 'jiasi') { if (!once()) return; return fateWheel('裝死', '福緣', r => { if (r >= 3) hermitReward(id); else { P.xin = Math.max(0, P.xin - 10); back('你裝死時打了個噴嚏，仇家把你們倆痛打一頓。（心境 −10，下旬再試）'); } }); }
+  if (id === 'jiasi') { if (!once()) return; return fateWheel('裝死', '福緣', r => { if (r >= 3) hermitReward(id); else { P.xin = Math.max(-100, P.xin - 10); back('你裝死時打了個噴嚏，仇家把你們倆痛打一頓。（心境 −10，下旬再試）'); } }); }
   if (id === 'dugui') {
     if (P.silver < 1000) return toast('要押 1000 兩'); if (!once()) return; P.silver -= 1000;
     return fateWheel('幫賭鬼贏回山頭', '福緣', r => { if (r >= 3) { P.silver += 1000; hermitReward(id); } else back('全輸了。賭鬼抱著你一起哭。（1000 兩沒了，下旬再試）'); });
@@ -8001,7 +8001,7 @@ function seclude() {
     const n = P.mer.length, k = r === 4 ? (n < 10 ? 2 : 1) : r === 3 ? (n < 12 || chance(0.5) ? 1 : 0) : 0;
     let t; if (k) { const o = openMer(k); t = o.length ? `真氣衝開了：<br>${o.join('<br>')}` : '你的經脈早已全通，閉關只是睡了一覺。'; }
     else if (r === 3) t = '真氣在經脈口打轉，就差一點……（越往後越難衝開）';
-    else if (r === 0) { P.xin = Math.max(0, P.xin - 30); t = '真氣逆行，走火入魔！心境 −30。'; }
+    else if (r === 0) { P.xin = Math.max(-100, P.xin - 30); t = '真氣逆行，走火入魔！心境 −30。'; }
     else t = '你坐了兩天，只覺得腿麻。';
     save(); modal(`<h2 class="brush">靜室閉關</h2><p>${t}</p><button class="btn" onclick="closeModal();showHub()">出關</button>`);
   });
@@ -8280,7 +8280,7 @@ function xqAI() {
 function xqEnd(w) {
   XQ.over = 1; let msg;
   if (w === 1) { const g = 60 + P.lv * 5; P.silver += g; msg = `將軍！你贏了，對手送你 ${g} 兩。`; if (chance(0.2)) { P.a.悟性++; msg += '悟性 ＋1！'; } }
-  else { P.xin = Math.max(0, P.xin - 5); msg = '你的帥被吃了。心境 −5。'; }
+  else { P.xin = Math.max(-100, P.xin - 5); msg = '你的帥被吃了。心境 −5。'; }
   save(); xqDraw(msg);
 }
 function xqAuto() { closeModal(); fateWheel('象棋', '悟性', r => { XQ.over = 1; xqEnd(r >= 3 ? 1 : 2); }); }
@@ -8657,8 +8657,20 @@ function xianLose(k, final) {
 
 function zhAdd(n, why) {
   for (let i = 0; i < n; i++) { zhLv(); P.zhfm = P.zhfm || { hist: [] }; const h = { wu: Math.max(0, Math.min(5, P.a.悟性 - 1)), gen: Math.max(0, Math.min(5, P.a.根骨 - 1)) }; P.zhfm.hist.push(h); P.a.悟性 -= h.wu; P.a.根骨 -= h.gen; P.xinBonus = (P.xinBonus || 0) - 20; }
-  P.xin = Math.max(0, Math.min(P.xin, xinMax(P))); jlog('大事', `${why}時走火入魔 ${n} 層（共 ${zhLv()} 層）`);
+  P.xin = Math.max(-100, Math.min(P.xin, xinMax(P))); jlog('大事', `${why}時走火入魔 ${n} 層（共 ${zhLv()} 層）`);
 }
+
+// ───────── 心境為負：開戰帶負面狀態（每負 10 點 1 個，整場）─────────
+const XIN_NEG_ST = ['生氣', '遲緩', '混亂', '目盲', '繳械', '封鎖', '震懾', '外傷', '內傷', '纏住'];
+(function () {
+  const pu = window.playerUnit;
+  window.playerUnit = function (p) { const u = pu.apply(this, arguments); if (typeof P !== 'undefined' && p === P && P.xin < 0) { u.xinNeg = P.xin; u.xin = 10; } return u; };
+  const BP = Battle.prototype, ts = BP.turnStart;
+  BP.turnStart = function (u) {
+    if (!this._negDone) { this._negDone = 1; const p = this.all.find(x => x.isPlayer && x.xinNeg != null); if (p) { const k = Math.min(XIN_NEG_ST.length, Math.floor(-p.xinNeg / 10)); XIN_NEG_ST.slice(0, k).forEach(s => this.addSt(p, s, 99, true)); this.log(`你心境低落（${p.xinNeg}），整場戰鬥都提不起勁${k ? `：${XIN_NEG_ST.slice(0, k).join('、')}` : ''}。`, 'warn'); } }
+    return ts.apply(this, arguments);
+  };
+})();
 
 ;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
