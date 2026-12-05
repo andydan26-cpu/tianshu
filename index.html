@@ -8679,6 +8679,189 @@ const XIN_NEG_ST = ['生氣', '遲緩', '混亂', '目盲', '繳械', '封鎖', 
 })();
 
 ;
+// ───────── 多樣化收入・第一批：田產、商隊商船、黑市走私 ─────────
+function ensureBiz() { P.biz = P.biz || {}; const b = P.biz; b.trust = b.trust || {}; b.farms = b.farms || []; b.store = b.store || {}; b.invest = b.invest || []; b.cara = b.cara || []; return b; }
+const CROPS = {
+  糧食: { m: 1, g: '米', q: 12 }, 藥材: { m: 2, g: '藥材', q: 8, herb: 1 }, 茶葉: { m: 2, g: '茶葉', q: 8 },
+  絲: { m: 3, g: '絲綢', q: 6 }, 罌粟: { m: 3, g: '罌粟', q: 6, contra: 1 },
+};
+const CONTRA = { 私鹽: 120, 罌粟: 400, 軍火: 600 };
+const HERB_DROP = ['人參', '當歸', '七星草', '蛇膽'];
+function isTown(n) { return typeof NEW_LOCS !== 'undefined' && NEW_LOCS[n] && NEW_LOCS[n].k === 'town'; }
+function bizTrust(n, d) { const b = ensureBiz(); b.trust[n] = Math.max(0, Math.min(200, (b.trust[n] || 0) + d)); }
+function plotCap(n) { const t = ensureBiz().trust[n] || 0; return t < 50 ? 0 : 1 + Math.floor((t - 50) / 25); }
+function plotPrice(n) { return 800 + 400 * ensureBiz().farms.filter(f => f.c === n).length; }
+function storeOf(n) { const b = ensureBiz(); return b.store[n] = b.store[n] || {}; }
+
+// ── 小鎮：鎮民信任、田莊 ──
+function townGift(n) { if (P.silver < 50) return toast('銀兩不夠'); if (!lifeOnce('gift' + n)) return toast('這一旬送過禮了'); P.silver -= 50; bizTrust(n, 5); save(); toast(`送鎮民一份薄禮，信任 ＋5（${ensureBiz().trust[n]}）`); showHub(); }
+function showFarm(n) {
+  const b = ensureBiz(), t = b.trust[n] || 0, cap = plotCap(n), mine = b.farms.filter(f => f.c === n), M = mIndex(P.t), st = storeOf(n), sp = NEW_LOCS[n].g;
+  const stTxt = Object.entries(st).filter(([, v]) => v > 0).map(([g, v]) => `${g} ${v}`).join('、') || '空';
+  modal(`<h2 class="brush">${n}・田莊</h2><p class="muted">鎮民信任 <b>${t}</b>（50 可買第 1 塊，之後每 25 多 1 塊）。可擁有 ${cap} 塊，已有 ${mine.length} 塊。本鎮特產：${sp}（種相符作物收成 ×1.5）。</p>
+   <div class="col" style="gap:6px">${mine.map((f, i) => { const idx = b.farms.indexOf(f); return `<div class="panel" style="padding:8px">第 ${i + 1} 塊田：${f.crop ? `種${f.crop}，${f.ready > M ? `還要 ${f.ready - M} 個月收成` : '可收成'}` : '荒著'}<br>${f.crop ? '' : Object.keys(CROPS).map(c => `<button class="btn small" onclick="farmPlant(${idx},'${c}')">種${c}（${CROPS[c].m} 個月）</button>`).join(' ')}</div>`; }).join('')}</div>
+   ${mine.length < cap ? `<button class="btn" style="margin-top:6px" ${P.silver < plotPrice(n) ? 'disabled' : ''} onclick="farmBuy('${n}')">買一塊田（${plotPrice(n)} 兩）</button>` : ''}
+   <p style="margin-top:8px">倉庫：${stTxt}</p>
+   <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn small" onclick="farmSell('${n}')">賣給鎮民</button><button class="btn small" onclick="farmLoad('${n}')">裝上車（${cargoN()}/${cargoCap()}）</button></div>
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal();showHub()">離開</button>`, { closable: 1 });
+}
+function farmBuy(n) { const b = ensureBiz(), p = plotPrice(n); if (b.farms.filter(f => f.c === n).length >= plotCap(n) || P.silver < p) return; P.silver -= p; b.farms.push({ c: n, crop: null, ready: 0 }); jlog('大事', `在${n}買下一塊田`); save(); showFarm(n); }
+function farmPlant(i, crop) { const f = ensureBiz().farms[i]; if (!f || f.crop) return; f.crop = crop; f.ready = mIndex(P.t) + CROPS[crop].m; save(); toast(`種下${crop}`); showFarm(f.c); }
+function farmSell(n) {
+  const st = storeOf(n); let g = 0, txt = [];
+  Object.entries(st).forEach(([k, v]) => { if (!v || CONTRA[k]) return; const p = Math.round(v * (GOODS[k] || 50) * 0.8 * incomeMul()); g += p; txt.push(`${k}${v}`); st[k] = 0; });
+  if (!g) return toast('倉庫沒有能賣給鎮民的東西（罌粟只能走黑市）');
+  P.silver += g; bizTrust(n, 1); save(); toast(`賣出 ${txt.join('、')}，得 ${g} 兩`); showFarm(n);
+}
+function farmLoad(n) {
+  const st = storeOf(n); ensureEco(P); let k = 0;
+  Object.entries(st).forEach(([g, v]) => { if (!v || CONTRA[g]) return; const room = cargoCap() - cargoN(); const q = Math.min(v, room); if (q <= 0) return; const h = P.eco.cargo[g] = P.eco.cargo[g] || [0, 0]; h[1] = (h[0] * h[1]) / (h[0] + q); h[0] += q; st[g] -= q; k += q; });
+  if (st.罌粟) { P.biz.contra = P.biz.contra || {}; P.biz.contra.罌粟 = (P.biz.contra.罌粟 || 0) + st.罌粟; k += st.罌粟; st.罌粟 = 0; }
+  save(); toast(k ? `裝上 ${k} 件貨（自家產，成本 0）` : '車裝不下或倉庫是空的'); showFarm(n);
+}
+function farmMonthly() {
+  const b = ensureBiz(), M = mIndex(P.t), msgs = [];
+  b.farms.forEach(f => {
+    if (!f.crop || f.ready > M) return;
+    const C = CROPS[f.crop]; let q = C.q * (NEW_LOCS[f.c] && NEW_LOCS[f.c].g === C.g ? 1.5 : 1);
+    const ev = (P.eco && P.eco.ev || []).filter(e => e.c === f.c && M < e.until).map(e => e.n);
+    let note = '';
+    if (ev.includes('水災')) { q *= 0.3; note = '（水災）'; } else if (ev.includes('豐收')) { q *= 1.6; note = '（豐收）'; }
+    if (chance(0.05)) { q = 0; note = `（${pick(['旱災', '蝗災'])}，整季歉收）`; }
+    q = Math.round(q); const st = storeOf(f.c); if (q) st[C.g] = (st[C.g] || 0) + q;
+    if (q && C.herb) { P.mats = P.mats || {}; const h = pick(HERB_DROP); P.mats[h] = (P.mats[h] || 0) + 1; }
+    msgs.push(`${f.c}的${f.crop}收成 ${q}${note}`); f.crop = null; f.ready = 0;
+  });
+  if (msgs.length) P.newsQ.push(`田莊回報：${msgs.join('；')}。`);
+}
+
+// ── 商會：入股、自組商隊 ──
+const INV_ODDS = { 陸路: [[3, 15], [1.5, 45], [0.5, 25], [0, 15]], 水路: [[4, 20], [1.8, 35], [0.5, 20], [0, 25]] };
+function showInvest() {
+  const b = ensureBiz(), M = mIndex(P.t);
+  modal(`<h2 class="brush">${P.loc}商會・入股</h2><p class="muted">投 500 兩以上，3 個月後回來。陸路商隊：大賺 ×3 15%、小賺 ×1.5 45%、賠一半 25%、血本無歸 15%。水路商船：×4 20%、×1.8 35%、賠一半 20%、血本無歸 25%。賺的部分 × 收入倍率（目前 ${incomeMul()} 倍）。身上 ${P.silver} 兩。</p>
+   ${b.invest.length ? `<p>進行中：${b.invest.map(v => `${v.k} ${v.amt} 兩（${Math.max(0, v.due - M)} 個月後）`).join('、')}</p>` : ''}
+   <div class="row" style="gap:6px;align-items:center"><input id="invAmt" type="number" min="500" step="100" value="${Math.max(500, Math.floor(P.silver / 2 / 100) * 100)}" style="flex:1;font-size:16px;padding:6px"></div>
+   <div class="row" style="gap:6px;margin-top:6px"><button class="btn" onclick="investGo('陸路')">入股陸路商隊</button><button class="btn" onclick="investGo('水路')">入股水路商船</button></div>
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function investGo(k) { const a = Math.floor(+document.getElementById('invAmt').value || 0); if (a < 500) return toast('至少 500 兩'); if (P.silver < a) return toast('銀兩不夠'); P.silver -= a; ensureBiz().invest.push({ k, amt: a, due: mIndex(P.t) + 3 }); save(); toast(`入股${k} ${a} 兩`); showInvest(); }
+function showCaravan() {
+  ensureEco(P); const goods = Object.entries(P.eco.cargo).filter(([, v]) => v[0] > 0);
+  const dests = BIG_CITIES.filter(c => c !== P.loc);
+  modal(`<h2 class="brush">${P.loc}商會・自組商隊</h2><p class="muted">把身上的貨全部交給商隊，1 個月後在目的地照當地價賣出，利潤 × 收入倍率。被劫機率 30%，每名護衛 −10%；有仇人時 ＋10%。被劫損失一半貨物。</p>
+   <p>要送的貨：${goods.map(([g, v]) => `${g} ${v[0]}`).join('、') || '<b>身上沒有貨</b>'}</p>
+   <label>目的地 <select id="cvTo" style="font-size:15px;padding:4px">${dests.map(c => `<option>${c}</option>`).join('')}</select></label>
+   <label style="margin-left:8px">護衛 <select id="cvG" style="font-size:15px;padding:4px"><option value="0">0 名</option><option value="1">1 名（200 兩）</option><option value="2">2 名（400 兩）</option></select></label>
+   <div style="margin-top:8px"><button class="btn" ${goods.length ? '' : 'disabled'} onclick="caravanGo()">出發</button> <button class="btn ghost" onclick="closeModal()">離開</button></div>`, { closable: 1 });
+}
+function caravanGo() {
+  const to = $('#cvTo').value, g = +$('#cvG').value, cost = g * 200; if (P.silver < cost) return toast('銀兩不夠雇護衛');
+  P.silver -= cost; const goods = {}; Object.entries(P.eco.cargo).forEach(([k, v]) => { if (v[0] > 0) goods[k] = [v[0], v[1]]; }); P.eco.cargo = {};
+  ensureBiz().cara.push({ to, guards: g, goods, due: mIndex(P.t) + 1 }); save(); closeModal(); toast(`商隊出發前往${to}`); showHub();
+}
+function bizMonthly() {
+  const b = ensureBiz(), M = mIndex(P.t), msgs = [];
+  b.invest = b.invest.filter(v => {
+    if (v.due > M) return true;
+    let r = Math.random() * 100, mult = 0; for (const [m, p] of INV_ODDS[v.k]) { if (r < p) { mult = m; break; } r -= p; }
+    const back = mult > 1 ? Math.round(v.amt + v.amt * (mult - 1) * incomeMul()) : Math.round(v.amt * mult);
+    P.silver += back; msgs.push(`${v.k}${mult >= 1.5 ? '滿載而歸' : mult > 0 ? '折損了一半' : '全軍覆沒'}，${v.amt} 兩回來 ${back} 兩`); return false;
+  });
+  b.cara = b.cara.filter(c => {
+    if (c.due > M) return true;
+    const foes = typeof knownNPCs === 'function' ? knownNPCs(P).filter(id => P.npcs[id].alive && P.npcs[id].fav < 0) : [];
+    const p = Math.max(0, 0.3 - 0.1 * c.guards + (foes.length ? 0.1 : 0)); let robbed = chance(p), who = robbed ? (foes.length && chance(0.5) ? npcName(P, pick(foes)) : '山賊') : '';
+    let got = 0, prof = 0;
+    Object.entries(c.goods).forEach(([g, v]) => { let q = v[0]; if (robbed) q = Math.floor(q / 2); const sale = q * sellPrice(c.to, g); const pr = sale - Math.round(q * v[1]); got += sale; prof += pr; });
+    const bonus = prof > 0 ? Math.round(prof * (incomeMul() - 1)) : 0; P.silver += got + bonus;
+    msgs.push(`商隊抵達${c.to}${robbed ? `，路上被${who}劫走一半貨` : ''}，賣得 ${got + bonus} 兩`);
+    if (robbed && who !== '山賊') P.newsQ.push(`聽說${who}派人劫了${P.name}的商隊。`);
+    return false;
+  });
+  if (msgs.length) P.newsQ.push(`商會回報：${msgs.join('；')}。`);
+}
+
+// ── 黑市走私 ──
+function showSmuggle(n) {
+  const b = ensureBiz(), M = mIndex(P.t);
+  if (b.smugBan > M) return modal(`<h2 class="brush">黑市・走私</h2><p>上次的貨你沒交，黑市老大說暫時不跟你做生意。（還要 ${b.smugBan - M} 個月）</p><button class="btn" onclick="closeModal()">好</button>`);
+  if (b.smug) return modal(`<h2 class="brush">黑市・走私</h2><p>你手上還有一單：${b.smug.g} ${b.smug.q} 件，送到<b>${b.smug.to}</b>，還有 ${Math.max(0, b.smug.due - M)} 個月。</p><button class="btn" onclick="closeModal()">好</button>`);
+  const mine = (b.contra && b.contra.罌粟) || 0, to = pick(BIG_CITIES.filter(c => c !== P.loc));
+  const offer = g => { const q = g === '罌粟' && mine ? mine : R(4, 8), pay = Math.round(q * CONTRA[g] * incomeMul()); return { g, q, to, pay }; };
+  window._smOffers = ['私鹽', '軍火'].concat(mine ? ['罌粟'] : []).map(offer);
+  modal(`<h2 class="brush">黑市・走私</h2><p class="muted">兩個月內把貨送到指定大城交貨。路上每次出發有 ${20 + (P.wanted || 0) * 5}% 機率被盤查。</p>
+   <div class="col" style="gap:6px">${_smOffers.map((o, i) => `<button class="btn" onclick="smugTake(${i})">${o.g} ${o.q} 件 → ${o.to}，賞金 ${o.pay} 兩${o.g === '罌粟' ? '（用自家田產的罌粟）' : ''}</button>`).join('')}</div>
+   ${mine ? `<button class="btn small" style="margin-top:6px" onclick="smugFence()">直接銷贓罌粟 ${mine} 件（${Math.round(mine * CONTRA.罌粟 * 0.5 * incomeMul())} 兩，不用跑）</button>` : '<p class="muted">自家田莊種的罌粟收成後也可以拿來走私或銷贓。</p>'}
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function smugFence() { const b = ensureBiz(), q = (b.contra && b.contra.罌粟) || 0; if (!q) return; const g = Math.round(q * CONTRA.罌粟 * 0.5 * incomeMul()); b.contra.罌粟 = 0; P.silver += g; P.xie = (P.xie || 0) + 1; save(); closeModal(); toast(`罌粟銷贓得 ${g} 兩（邪 ＋1）`); }
+function smugTake(i) { const o = window._smOffers[i], b = ensureBiz(); if (!o) return; if (o.g === '罌粟') b.contra.罌粟 = 0; b.smug = Object.assign({ due: mIndex(P.t) + 2 }, o); save(); closeModal(); toast(`接下走私單：${o.g} → ${o.to}`); }
+function smugCaught(next) {
+  const b = ensureBiz(); const s = b.smug; b.smug = null; addWanted(2, '走私');
+  let txt = `${s.g}全部被沒收，懸賞 ＋2。`;
+  if ((P.wanted || 0) >= 5 && chance(0.3)) {
+    const pool = [...b.farms.map(f => ['farm', f]), ...((P.eco && P.eco.shops) || []).map(s2 => ['shop', s2])];
+    if (pool.length) { const [k, x] = pick(pool); if (k === 'farm') { b.farms.splice(b.farms.indexOf(x), 1); txt += `<br><b style="color:var(--red)">官府順藤摸瓜，查封了你在${x.c}的一塊田！</b>`; } else { P.eco.shops.splice(P.eco.shops.indexOf(x), 1); txt += `<br><b style="color:var(--red)">官府順藤摸瓜，查封了你在${x.c}的${x.t}！</b>`; } jlog('大事', '走私被抓，產業遭查封'); }
+  }
+  save(); modal(`<h2 class="brush">走私被查</h2><p>${txt}</p><button class="btn" id="smok">可惡</button>`); $('#smok').onclick = () => { closeModal(); next(); };
+}
+function smugCheck(next) {
+  const b = ensureBiz(), s = b.smug; const bribe = Math.round(s.pay * 0.3);
+  modal(`<h2 class="brush">關卡盤查</h2><p>官兵攔下你：「車上裝的什麼？打開看看！」（${s.g} ${s.q} 件）</p>
+   <div class="col" style="gap:6px"><button class="btn" id="sb1" ${P.silver < bribe ? 'disabled' : ''}>賄賂（${bribe} 兩）</button><button class="btn red" id="sb2">打出去（懸賞 ＋3）</button><button class="btn ghost" id="sb3">丟貨逃跑</button><button class="btn ghost" id="sb4">乖乖給查</button></div>`);
+  $('#sb1').onclick = () => { P.silver -= bribe; save(); closeModal(); toast('官兵收了錢，揮手放行'); next(); };
+  $('#sb3').onclick = () => { b.smug = null; save(); closeModal(); toast('你把貨往溝裡一丟，溜了'); next(); };
+  $('#sb4').onclick = () => { closeModal(); smugCaught(next); };
+  $('#sb2').onclick = () => {
+    closeModal(); const es = [0, 1, 2].map(i => { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv, 50 + P.lv * 8); e.name = i ? '關卡官兵' : '關卡校尉'; return e; });
+    startBattle({ meet: '團戰', enemies: es, allies: typeof teamAllies === 'function' ? teamAllies(2) : [], mode: '一般', title: '衝關', enemiesInfo: info(es), next: r => { addWanted(3, '衝關'); if (r === 'win') { save(); toast('殺出一條血路！'); next(); } else smugCaught(next); } });
+  };
+}
+function smugMonthly() { const b = ensureBiz(); if (b.smug && mIndex(P.t) > b.smug.due) { P.newsQ.push(`你沒在期限內把${b.smug.g}送到${b.smug.to}，黑市老大很不高興。`); b.smug = null; b.smugBan = mIndex(P.t) + 3; } }
+
+// ── 掛鉤 ──
+(function () {
+  const sp = window.spotPlaces;
+  window.spotPlaces = function (n, L) {
+    const ps = sp.apply(this, arguments); if (!Array.isArray(ps) || !L) return ps;
+    const b = ensureBiz(), at = Math.max(0, ps.length - 1);
+    if (L.kind === 'town') {
+      ps.splice(at, 0, ['送禮給鎮民', '禮', `50 兩：鎮民信任 ＋5（每旬一次）。目前信任 ${b.trust[n] || 0}。`, `townGift('${n}')`],
+        ['田莊', '田', `信任 50 可買田，種糧食、藥材、茶葉、絲、罌粟。這裡有 ${b.farms.filter(f => f.c === n).length} 塊田。`, `showFarm('${n}')`]);
+    }
+    if (L.kind === 'black') ps.splice(at, 0, ['走私', '私', `接私鹽、罌粟、軍火的走私單，送到指定大城交貨。${b.smug ? `（進行中：→${b.smug.to}）` : ''}`, `showSmuggle('${n}')`]);
+    return ps;
+  };
+  const tk = window.townTask;
+  // 鎮上委託完成：信任 ＋10（以委託成功的賞金畫面為準）
+  const sb = window.startBattle;
+  window.startBattle = function (o) {
+    if (o && /・鎮上委託$/.test(o.title || '') && typeof o.next === 'function') { const n = o.title.split('・')[0], nx = o.next; o.next = r => { if (r === 'win') bizTrust(n, 10); return nx(r); }; }
+    return sb.apply(this, arguments);
+  };
+  const tt = window.travelTo;
+  window.travelTo = function (to) {
+    const b = ensureBiz(), a = arguments, self = this;
+    if (b.smug && !b._skipCheck && chance(0.2 + (P.wanted || 0) * 0.05)) { b._skipCheck = 1; return smugCheck(() => { b._skipCheck = 0; tt.apply(self, a); }); }
+    b._skipCheck = 0; return tt.apply(this, arguments);
+  };
+  const ar = window.arrive;
+  window.arrive = function () {
+    const b = ensureBiz();
+    if (b.smug && P.loc === b.smug.to) { const s = b.smug; b.smug = null; P.silver += s.pay; jlog('江湖', `把${s.g}走私到${s.to}`); setTimeout(() => toast(`在${s.to}交了走私貨，收到 ${s.pay} 兩`), 300); }
+    return ar.apply(this, arguments);
+  };
+  const m = window.siegeMonthly; window.siegeMonthly = function () { if (m) m.apply(this, arguments); farmMonthly(); bizMonthly(); smugMonthly(); };
+  const sg = window.showGuild;
+  window.showGuild = function () {
+    const r = sg.apply(this, arguments);
+    if (BIG_CITIES.includes(P.loc)) { const h = document.querySelector('#modal h2'); if (h) h.insertAdjacentHTML('afterend', `<div class="row" style="gap:6px;margin:6px 0"><button class="btn small" onclick="showInvest()">入股商隊／商船</button><button class="btn small" onclick="showCaravan()">自組商隊</button></div>`); }
+    return r;
+  };
+})();
+
+;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
 // 全部用 Web Audio 即時合成，不帶任何音檔
 let AC = null, MASTER = null, SFXG = null, BGMG = null, NOISE = null, BGM_WANT = 'city', BGM_CUR = null, BGM_T = 0, BGM_STEP = 0, BGM_TIMER = null;
