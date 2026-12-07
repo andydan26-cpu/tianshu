@@ -8694,7 +8694,14 @@ function plotPrice(n) { return 800 + 400 * ensureBiz().farms.filter(f => f.c ===
 function storeOf(n) { const b = ensureBiz(); return b.store[n] = b.store[n] || {}; }
 
 // ── 小鎮：鎮民信任、田莊 ──
-function townGift(n) { if (P.silver < 50) return toast('銀兩不夠'); if (!lifeOnce('gift' + n)) return toast('這一旬送過禮了'); P.silver -= 50; bizTrust(n, 5); save(); toast(`送鎮民一份薄禮，信任 ＋5（${ensureBiz().trust[n]}）`); showHub(); }
+const GIFTS = [['薄禮', 50, 3], ['厚禮', 200, 10], ['重禮', 800, 25], ['大禮', 3000, 50]];
+function townGift(n) {
+  const done = P.life && P.life.once && P.life.once['gift' + n] === xunKey();
+  modal(`<h2 class="brush">送禮給${n}鎮民</h2><p class="muted">每旬只能送一次，禮越重信任加越多。目前信任 ${ensureBiz().trust[n] || 0}，身上 ${P.silver} 兩。${done ? '<br><b>這一旬已經送過了。</b>' : ''}</p>
+   <div class="col" style="gap:6px">${GIFTS.map(([k, c, t], i) => `<button class="btn" ${done || P.silver < c ? 'disabled' : ''} onclick="townGiftGo('${n}',${i})">${k}：${c} 兩 → 信任 ＋${t}</button>`).join('')}</div>
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function townGiftGo(n, i) { const [k, c, t] = GIFTS[i]; if (P.silver < c) return toast('銀兩不夠'); if (!lifeOnce('gift' + n)) return toast('這一旬送過禮了'); P.silver -= c; bizTrust(n, t); save(); closeModal(); toast(`送鎮民一份${k}，信任 ＋${t}（${ensureBiz().trust[n]}）`); showHub(); }
 function showFarm(n) {
   const b = ensureBiz(), t = b.trust[n] || 0, cap = plotCap(n), mine = b.farms.filter(f => f.c === n), M = mIndex(P.t), st = storeOf(n), sp = NEW_LOCS[n].g;
   const stTxt = Object.entries(st).filter(([, v]) => v > 0).map(([g, v]) => `${g} ${v}`).join('、') || '空';
@@ -8827,7 +8834,7 @@ function smugMonthly() { const b = ensureBiz(); if (b.smug && mIndex(P.t) > b.sm
     const ps = sp.apply(this, arguments); if (!Array.isArray(ps) || !L) return ps;
     const b = ensureBiz(), at = Math.max(0, ps.length - 1);
     if (L.kind === 'town') {
-      ps.splice(at, 0, ['送禮給鎮民', '禮', `50 兩：鎮民信任 ＋5（每旬一次）。目前信任 ${b.trust[n] || 0}。`, `townGift('${n}')`],
+      ps.splice(at, 0, ['送禮給鎮民', '禮', `薄禮、厚禮、重禮、大禮（50～3000 兩），信任 ＋3～＋50，每旬一次。目前信任 ${b.trust[n] || 0}。`, `townGift('${n}')`],
         ['田莊', '田', `信任 50 可買田，種糧食、藥材、茶葉、絲、罌粟。這裡有 ${b.farms.filter(f => f.c === n).length} 塊田。`, `showFarm('${n}')`]);
     }
     if (L.kind === 'black') ps.splice(at, 0, ['走私', '私', `接私鹽、罌粟、軍火的走私單，送到指定大城交貨。${b.smug ? `（進行中：→${b.smug.to}）` : ''}`, `showSmuggle('${n}')`]);
