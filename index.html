@@ -1200,7 +1200,8 @@ class Battle {
     if (this.mode === '生死' && this.player.a.悟性 >= 20) this.log('你察覺對方殺氣騰騰——這是一場生死戰！', 'warn');
     this.all.forEach(u => { u.used = []; });
     const fast = Math.max(...this.enemies.map(e => e.a.身法));
-    if (fast > this.player.a.身法 + 10) { this.log('對方身法快過你，搶得先手！', 'warn'); this.enemyPhase(); if (this.over) return; }
+    if (this.enemies.some(e => e.xianK)) this.log('仙人自恃身分，負手而立：「讓你先出手。」', 'warn');
+    else if (fast > this.player.a.身法 + 10) { this.log('對方身法快過你，搶得先手！', 'warn'); this.enemyPhase(); if (this.over) return; }
     this.beginPlayerTurn();
   }
   turnStart(u) {
