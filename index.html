@@ -6977,7 +6977,7 @@ function lifeMonthly() {
 function incomeMul() { const y = (typeof P !== 'undefined' && P && P.t && P.t.y) || 1; return y <= 2 ? 1 : Math.min(6561, Math.pow(3, y - 2)); }
 // ═════════ 第十七階段：經濟大包（2026-11-28）═════════
 // 跑商、商會、物價、市價表、商號連鎖、錢莊
-const GOODS = { 米: 20, 鹽: 30, 茶葉: 60, 皮毛: 100, 絲綢: 120, 瓷器: 150, 藥材: 80, 香料: 180, 兵器: 200 };
+const GOODS = { 米: 20, 鹽: 30, 茶葉: 60, 皮毛: 100, 絲綢: 120, 瓷器: 150, 藥材: 80, 香料: 180, 兵器: 200, 馬匹: 250, 玉: 300 };
 const CITY_ECO = {
   洛陽: { cheap: ['瓷器'], dear: ['鹽'] },
   長安: { cheap: ['皮毛'], dear: ['香料', '絲綢'] },
@@ -7545,7 +7545,7 @@ function assassinDo(id, p, c) {
   const f = window.arrive; if (typeof f !== 'function') return;
   window.arrive = function (...a) {
     try { const L = curLoc(); P.visited = P.visited || {}; P.visited[P.loc] = 1;
-      if (L.kind === 'pass') { const t = Math.min(20, P.silver); P.silver -= t; toast(`交了過關稅 ${t} 兩`); if (P.wanted && chance(Math.min(0.6, P.wanted * 0.15))) P.eventQ.push({ k: 'arrest' }); }
+      if (L.kind === 'pass') { const tr = typeof passTrust === 'function' ? passTrust(P.loc) : 0, pp = typeof hasPassport === 'function' && hasPassport(); if (tr >= 30 || pp || (typeof passOwned === 'function' && passOwned(P.loc))) toast(tr >= 30 ? '守關軍官認得你，揮手放行' : '亮出通關文牒，免稅過關'); else { const t = Math.min(20, P.silver); P.silver -= t; toast(`交了過關稅 ${t} 兩`); } if (P.wanted && tr < 60 && chance(Math.min(0.6, P.wanted * 0.15) * (pp ? 0.5 : 1))) P.eventQ.push({ k: 'arrest' }); }
     } catch (e) {}
     return f.apply(this, a);
   };
@@ -8850,7 +8850,7 @@ function smugMonthly() { const b = ensureBiz(); if (b.smug && mIndex(P.t) > b.sm
   const tt = window.travelTo;
   window.travelTo = function (to) {
     const b = ensureBiz(), a = arguments, self = this;
-    if (b.smug && !b._skipCheck && chance(0.2 + (P.wanted || 0) * 0.05)) { b._skipCheck = 1; return smugCheck(() => { b._skipCheck = 0; tt.apply(self, a); }); }
+    if (b.smug && !b._skipCheck && !(isPass(P.loc) && passTrust(P.loc) >= 90) && !(isPass(to) && passTrust(to) >= 90) && chance((0.2 + (P.wanted || 0) * 0.05) * (hasPassport() ? 0.5 : 1))) { b._skipCheck = 1; return smugCheck(() => { b._skipCheck = 0; tt.apply(self, a); }); }
     b._skipCheck = 0; return tt.apply(this, arguments);
   };
   const ar = window.arrive;
@@ -8940,6 +8940,109 @@ function postRaidEvent(ev) {
   const e = window.siegeEvent; window.siegeEvent = function (ev) { if (ev.k === 'postRaid') return postRaidEvent(ev); return e.apply(this, arguments); };
 })();
 function postRestFree(n) { P.hp = Math.min(P.maxhp, P.hp + Math.round(P.maxhp * 0.3)); save(); toast('在自家驛站歇腳，氣血回 30%'); showHub(); }
+
+// ───────── 關口 ─────────
+function isPass(n) { return typeof NEW_LOCS !== 'undefined' && NEW_LOCS[n] && NEW_LOCS[n].k === 'pass'; }
+function passData() { const b = ensureBiz(); b.pass = b.pass || {}; return b.pass; }
+function passTrust(n) { return (passData()[n] && passData()[n].t) || 0; }
+function passAdd(n, d) { const p = passData(); p[n] = p[n] || { t: 0 }; p[n].t = Math.max(0, Math.min(200, p[n].t + d)); }
+function passOwned(n) { const p = passData()[n]; return p && (p.lease || p.seized) ? (p.lease ? 'lease' : 'seized') : null; }
+function hasPassport() { return (ensureBiz().passport || 0) > mIndex(P.t); }
+function showPass(n) {
+  const t = passTrust(n), own = passOwned(n), done = P.life && P.life.once && P.life.once['pg' + n] === xunKey();
+  modal(`<h2 class="brush">${n}・守關軍官</h2><p>軍官信任 <b>${t}</b>。30 免過關稅、60 有懸賞也不盤查、90 走私不查並可承包關稅。${own === 'lease' ? '<br><b>你承包了這裡的關稅。</b>' : own === 'seized' ? '<br><b style="color:var(--red)">這個關口被你佔了。</b>' : ''}</p>
+   <p class="muted">送禮（每旬一次）${done ? '：這一旬送過了' : ''}</p><div class="col" style="gap:6px">${GIFTS.map(([k, c, v], i) => `<button class="btn small" ${done || P.silver < c ? 'disabled' : ''} onclick="passGift('${n}',${i})">${k} ${c} 兩 → ＋${v}</button>`).join('')}</div>
+   ${!own ? `<button class="btn" style="margin-top:8px" ${t < 90 || P.silver < 5000 ? 'disabled' : ''} onclick="passLease('${n}')">承包關稅（5000 兩，每月 ${Math.round(300 * incomeMul())} 兩）${t < 90 ? '・信任 90 才行' : ''}</button>` : ''}
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function passGift(n, i) { const [k, c, v] = GIFTS[i]; if (P.silver < c) return; if (!lifeOnce('pg' + n)) return toast('這一旬送過了'); P.silver -= c; passAdd(n, v); save(); toast(`送軍官一份${k}，信任 ＋${v}`); showPass(n); }
+function passLease(n) { if (passTrust(n) < 90 || P.silver < 5000 || passOwned(n)) return; P.silver -= 5000; passData()[n].lease = 1; jlog('大事', `承包了${n}的關稅`); save(); toast('承包關稅成功'); showPass(n); }
+function passDuty(n) {
+  if (!needAP()) return; if (!lifeOnce('pd' + n)) return toast('這一旬的守關任務做完了'); spendAP(1);
+  const foe = pick(['馬賊', '外族騎兵']), es = Array.from({ length: R(3, 4) }, (_, i) => { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv, 45 + P.lv * 8); e.name = i ? foe : `${foe}頭目`; return e; });
+  startBattle({ meet: '團戰', enemies: es, allies: teamAllies(2), mode: '一般', title: `${n}・守關`, enemiesInfo: info(es), next: r => { if (r === 'win') { const g = Math.round((80 + P.lv * 10) * incomeMul()); P.silver += g; P.zheng = (P.zheng || 0) + 1; passAdd(n, 10); save(); toast(`守住關口，軍餉 ${g} 兩、正 ＋1、軍官信任 ＋10`); } showHub(); } });
+}
+function passSeize(n) {
+  if (passOwned(n)) return toast('這裡已經是你的了');
+  modal(`<h2 class="brush">搶關</h2><p>要連打守軍 3 波（不回血、不能逃）。打下後每月收買路錢 ${Math.round(600 * incomeMul())} 兩，但懸賞 ＋5、軍官信任歸零，而且朝廷每月有 20% 機率派兵收回。</p><button class="btn red" onclick="closeModal();passWave('${n}',1)">動手</button> <button class="btn ghost" onclick="closeModal()">算了</button>`);
+}
+function passWave(n, w) {
+  const es = Array.from({ length: 2 + w }, (_, i) => { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv + w, 50 + P.lv * (8 + w * 2)); e.name = i ? '守關官兵' : ['伍長', '校尉', '守關將軍'][w - 1]; return e; });
+  startBattle({ meet: '團戰', enemies: es, allies: teamAllies(3), mode: '一般', canFlee: false, title: `搶${n}・第 ${w} 波`, enemiesInfo: info(es), next: r => {
+    if (r !== 'win') { addWanted(2, '搶關失敗'); save(); toast('搶關失敗'); return showHub(); }
+    if (w < 3) return modal(`<h2 class="brush">第 ${w} 波打退了</h2><p>下一波守軍衝上來了！</p><button class="btn red" onclick="closeModal();passWave('${n}',${w + 1})">繼續</button>`);
+    const p = passData(); p[n] = p[n] || { t: 0 }; p[n].seized = 1; p[n].t = 0; p[n].lease = 0; addWanted(5, '搶關'); P.xie = (P.xie || 0) + 5; P.newsQ.push(`${P.name}帶人打下了${n}，自己收起了買路錢！`); jlog('大事', `打下${n}`); save();
+    modal(`<h2 class="brush">${n}是你的了</h2><p>每月收買路錢 ${Math.round(600 * incomeMul())} 兩。懸賞 ＋5、邪 ＋5。小心朝廷來收回。</p><button class="btn" onclick="closeModal();showHub()">好</button>`);
+  } });
+}
+function passMarket(n) {
+  const b = ensureBiz(); b.pm = b.pm || {}; const k = n + xunKey(); const left = 10 - (b.pm[k] || 0);
+  const items = ['馬匹', '皮毛', '玉', '香料'];
+  const tea = (P.eco.cargo.茶葉 || [0])[0], silk = (P.eco.cargo.絲綢 || [0])[0];
+  modal(`<h2 class="brush">${n}・關市互市</h2><p class="muted">外族商人的貨照基本價 6 成，這一旬還能買 ${left} 件。載貨 ${cargoN()}/${cargoCap()}，身上 ${P.silver} 兩。</p>
+   <div class="col" style="gap:6px">${items.map(g => { const pr = Math.round(GOODS[g] * 0.6); return `<button class="btn small" ${left < 1 || P.silver < pr || cargoN() >= cargoCap() ? 'disabled' : ''} onclick="passBuy('${n}','${g}')">買 1 件${g}（${pr} 兩，內地約 ${GOODS[g]}）</button>`; }).join('')}</div>
+   <p style="margin-top:8px">以物易物（茶葉 ${tea}、絲綢 ${silk}）：</p>
+   <div class="col" style="gap:6px">${[['茶葉', '馬匹'], ['茶葉', '玉'], ['絲綢', '馬匹'], ['絲綢', '玉']].map(([a, g]) => { const need = Math.ceil(GOODS[g] / (GOODS[a] * 1.5)); return `<button class="btn small" ${(P.eco.cargo[a] || [0])[0] < need ? 'disabled' : ''} onclick="passSwap('${a}','${g}',${need})">${need} 件${a} 換 1 件${g}</button>`; }).join('')}</div>
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function cargoAdd(g, q, cost) { const h = P.eco.cargo[g] = P.eco.cargo[g] || [0, 0]; h[1] = (h[0] * h[1] + q * cost) / (h[0] + q); h[0] += q; }
+function passBuy(n, g) { const b = ensureBiz(), k = n + xunKey(), pr = Math.round(GOODS[g] * 0.6); if ((b.pm[k] || 0) >= 10 || P.silver < pr || cargoN() >= cargoCap()) return; P.silver -= pr; b.pm[k] = (b.pm[k] || 0) + 1; cargoAdd(g, 1, pr); save(); passMarket(n); }
+function passSwap(a, g, need) { const h = P.eco.cargo[a]; if (!h || h[0] < need) return; const cost = h[1] * need; h[0] -= need; if (!h[0]) delete P.eco.cargo[a]; cargoAdd(g, 1, cost); save(); toast(`${need} 件${a}換到 1 件${g}`); passMarket(P.loc); }
+function showPassport() { const left = (ensureBiz().passport || 0) - mIndex(P.t); modal(`<h2 class="brush">通關文牒</h2><p>2000 兩一年：所有關口免稅，懸賞盤查與走私盤查機率減半。${left > 0 ? `<br>你的文牒還有 ${left} 個月。` : ''}</p><button class="btn" ${P.silver < 2000 ? 'disabled' : ''} onclick="buyPassport()">${left > 0 ? '續一年' : '辦一份'}（2000 兩）</button> <button class="btn ghost" onclick="closeModal()">離開</button>`, { closable: 1 }); }
+function buyPassport() { if (P.silver < 2000) return; const b = ensureBiz(); P.silver -= 2000; b.passport = Math.max(b.passport || 0, mIndex(P.t)) + 12; save(); toast('辦好通關文牒'); showPassport(); }
+function wantedList(n) {
+  const b = ensureBiz(); b.wl = b.wl || {}; const k = n + xunKey();
+  if (!b.wl[k]) { const known = typeof knownNPCs === 'function' ? knownNPCs(P).filter(id => P.npcs[id].alive) : []; b.wl = {}; b.wl[k] = [0, 1, 2].map(i => known.length && chance(0.25) ? { id: pick(known) } : { nm: `${pick(['飛天', '鬼手', '獨眼', '血手', '黑心', '笑面'])}${pick(['狐', '虎', '狼', '蛇', '鷹'])}・${rname()}`, lv: P.lv + R(-1, 3) }); }
+  return b.wl[k];
+}
+function showWanted(n) {
+  const L = wantedList(n), g = Math.round((100 + P.lv * 15) * incomeMul());
+  modal(`<h2 class="brush">${n}・通緝榜</h2><p class="muted">揭榜打一場領賞 ${g} 兩、正 ＋1（1 行動點）。榜上偶爾有你認識的人，抓了他好感 −30。</p>
+   <div class="col" style="gap:6px">${L.map((w, i) => w.done ? `<button class="btn small" disabled>${w.id ? npcName(P, w.id) : w.nm}・已緝拿</button>` : `<button class="btn small" onclick="wantedGo('${n}',${i})">${w.id ? `<b>${npcName(P, w.id)}</b>（你認識，好感 ${P.npcs[w.id].fav}）` : `${w.nm}（Lv ${w.lv}）`}</button>`).join('')}</div>
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function wantedGo(n, i) {
+  const w = wantedList(n)[i]; if (!w || w.done || !needAP()) return; spendAP(1); closeModal();
+  const e = w.id ? npcUnit(P, w.id, true) : scaleTo(makeEnemy(pick(SECTS), '長老'), w.lv, 90 + w.lv * 12); if (!w.id) e.name = w.nm;
+  startBattle({ enemies: [e], allies: teamAllies(2), mode: '一般', title: `緝拿${e.name}`, enemiesInfo: info([e]), next: r => {
+    if (r === 'win') { w.done = 1; const g = Math.round((100 + P.lv * 15) * incomeMul()); P.silver += g; P.zheng = (P.zheng || 0) + 1; if (w.id) P.npcs[w.id].fav = Math.max(-100, P.npcs[w.id].fav - 30); save(); toast(`緝拿歸案，賞金 ${g} 兩${w.id ? `，${npcName(P, w.id)}好感 −30` : ''}`); }
+    showHub();
+  } });
+}
+function showVets() {
+  const b = ensureBiz(), M = mIndex(P.t); b.vets = (b.vets || []).filter(v => v.until > M);
+  modal(`<h2 class="brush">招募老兵</h2><p class="muted">退伍老兵，每名 300 兩雇 1 個月，最多 3 名，等級跟你一樣，團戰時跟著上場。</p><p>目前：${b.vets.map(v => `${v.name}（${v.until - M} 個月）`).join('、') || '沒有'}</p>
+   <button class="btn" ${b.vets.length >= 3 || P.silver < 300 ? 'disabled' : ''} onclick="hireVet()">雇一名（300 兩）</button> <button class="btn ghost" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function hireVet() { const b = ensureBiz(); b.vets = b.vets || []; if (b.vets.length >= 3 || P.silver < 300) return; P.silver -= 300; b.vets.push({ name: `老兵・${rname()}`, sect: pick(SECTS), until: mIndex(P.t) + 1 }); save(); showVets(); }
+function passMonthly() {
+  const p = passData(), msgs = [];
+  Object.keys(p).forEach(n => {
+    const d = p[n];
+    if (d.lease) { const g = Math.round(300 * incomeMul()); P.silver += g; msgs.push(`${n}關稅 ${g} 兩`); }
+    if (d.seized) { if (chance(0.2)) { d.seized = 0; P.newsQ.push(`朝廷大軍收回了${n}，你的買路錢斷了。`); jlog('大事', `${n}被朝廷收回`); } else { const g = Math.round(600 * incomeMul()); P.silver += g; msgs.push(`${n}買路錢 ${g} 兩`); } }
+  });
+  if (msgs.length) P.newsQ.push(`關口進帳：${msgs.join('；')}。`);
+}
+(function () {
+  const sp = window.spotPlaces;
+  window.spotPlaces = function (n, L) {
+    const ps = sp.apply(this, arguments); if (!Array.isArray(ps) || !L || L.kind !== 'pass') return ps;
+    const t = passTrust(n), own = passOwned(n), at = Math.max(0, ps.length - 1);
+    ps.splice(at, 0,
+      ['守關軍官', '官', `軍官信任 ${t}${own === 'lease' ? '・你承包了關稅' : own === 'seized' ? '・此關被你佔領' : ''}。送禮、承包關稅。`, `showPass('${n}')`],
+      ['守關任務', '守', '擋馬賊、外族（每旬一次，1 點）：軍餉、正 ＋1、信任 ＋10。', `passDuty('${n}')`],
+      ['關市互市', '市', '外族的馬匹、皮毛、玉、香料 6 折；也能用茶葉、絲綢換。', `passMarket('${n}')`],
+      ['通緝榜', '緝', '揭榜抓通緝犯領賞（1 點）。', `showWanted('${n}')`],
+      ['通關文牒', '牒', `2000 兩一年，全部關口免稅、盤查減半。${hasPassport() ? '（已持有）' : ''}`, 'showPassport()'],
+      ['招募老兵', '兵', `300 兩雇一名老兵 1 個月，最多 3 名。`, 'showVets()'],
+      ['搶關', '搶', `邪路：連打 3 波守軍，打下來自己收買路錢（懸賞 ＋5）。`, `passSeize('${n}')`]);
+    return ps;
+  };
+  const ta = window.teamAllies;
+  window.teamAllies = function (n) { const al = ta.apply(this, arguments); const b = ensureBiz(), M = mIndex(P.t); (b.vets || []).filter(v => v.until > M).forEach(v => { const a = makeAlly(v.sect, P.lv); a.name = v.name; a.filler = 1; al.push(a); }); return al; };
+  const m = window.siegeMonthly; window.siegeMonthly = function () { if (m) m.apply(this, arguments); passMonthly(); };
+})();
 
 ;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
