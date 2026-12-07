@@ -7404,7 +7404,7 @@ function showMap(sel) {
   if (sel && LOCS[sel]) {
     const L = LOCS[sel], lab = L.type === 'spot' && L.fog ? KIND_LABEL[L.kind] : LOC_TYPE[L.type];
     if (sel === here) info = `<b class="brush" style="font-size:20px">${sel}</b>（${lab}）　你在這裡。<div class="muted">${L.desc}</div><button class="btn red" style="margin-top:8px" onclick="showHub()">進去</button>`;
-    else { const c = travelCost(here, sel); info = `<b class="brush" style="font-size:20px">${sel}</b>（${lab}）<div class="muted">${L.desc}</div><div style="margin:6px 0">從${here}出發，要花 <b style="color:var(--red)">${c}</b> 行動點${P.mount ? `（騎${P.mount}）` : ''}。</div><button class="btn red" ${P.t.ap < c ? 'disabled' : ''} onclick="travelTo('${sel}')">${P.t.ap < c ? '行動點不夠' : '出發'}</button>`; }
+    else { const c = travelCost(here, sel); info = `<b class="brush" style="font-size:20px">${sel}</b>（${lab}）<div class="muted">${L.desc}</div><div style="margin:6px 0">從${here}出發，要花 <b style="color:var(--red)">${c}</b> 行動點${P.mount ? `（騎${P.mount}）` : ''}。</div><button class="btn red" onclick="travelTo('${sel}')">${P.t.ap < c ? `出發（行動點不夠，先借下一旬 ${c - P.t.ap} 點）` : '出發'}</button>`; }
   } else info = `<span class="muted">拖曳移動、雙指或滾輪縮放。紅＝大城、綠＝門派、紫＝秘境、小印章＝小鎮、關隘、名勝、驛站、黑市等（去過附近才看得到）。金色虛線圈＝你（${here}）。</span>`;
   app().innerHTML = topbar() + `<div class="screen"><div class="row" style="justify-content:space-between"><h1 class="brush">江湖大地圖</h1><button class="btn" onclick="showHub()">回到${here}</button></div>
    <div class="panel" style="margin:8px 0">${info}</div>
