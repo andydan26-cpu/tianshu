@@ -8680,7 +8680,7 @@ const XIN_NEG_ST = ['生氣', '遲緩', '混亂', '目盲', '繳械', '封鎖', 
 
 ;
 // ───────── 多樣化收入・第一批：田產、商隊商船、黑市走私 ─────────
-function ensureBiz() { P.biz = P.biz || {}; const b = P.biz; b.trust = b.trust || {}; b.farms = b.farms || []; b.store = b.store || {}; b.invest = b.invest || []; b.cara = b.cara || []; return b; }
+function ensureBiz() { if (P.loc && typeof LOCS !== 'undefined' && !LOCS[P.loc] && /渡$/.test(P.loc)) P.loc = '長江渡口'; P.biz = P.biz || {}; const b = P.biz; b.trust = b.trust || {}; b.farms = b.farms || []; b.store = b.store || {}; b.invest = b.invest || []; b.cara = b.cara || []; return b; }
 const CROPS = {
   糧食: { m: 1, g: '米', q: 12 }, 藥材: { m: 2, g: '藥材', q: 8, herb: 1 }, 茶葉: { m: 2, g: '茶葉', q: 8 },
   絲: { m: 3, g: '絲綢', q: 6 }, 罌粟: { m: 3, g: '罌粟', q: 6, contra: 1 },
@@ -9045,14 +9045,8 @@ function passMonthly() {
 })();
 
 // ───────── 渡口 ─────────
-const FERRIES = {
-  孟津渡: { x: 605, y: 282, d: '黃河邊的大渡口，商船往來如梭。' },
-  瓜洲渡: { x: 905, y: 372, d: '運河入江口，京口瓜洲一水間。' },
-  赤壁渡: { x: 610, y: 525, d: '長江邊的古戰場，江上漁火點點。' },
-  白帝渡: { x: 330, y: 478, d: '三峽入口，朝辭白帝彩雲間。' },
-};
+const FERRIES = { 黃河渡口: 1, 長江渡口: 1 };
 const WATER_CITIES = ['洛陽', '汴京', '襄陽', '江陵', '蘇州', '杭州', '泉州'];
-(function () { if (typeof KIND_LABEL !== 'undefined') KIND_LABEL.ferry = '渡口'; Object.entries(FERRIES).forEach(([n, o]) => { LOCS[n] = { type: 'spot', kind: 'ferry', x: o.x, y: o.y, desc: o.d, fog: 1 }; if (typeof NEW_LOCS !== 'undefined') NEW_LOCS[n] = { k: 'ferry', x: o.x, y: o.y, d: o.d }; }); })();
 function isFerry(n) { return !!FERRIES[n] || n === '陰陽渡'; }
 function ferryData(n) { const b = ensureBiz(); b.ferry = b.ferry || {}; return b.ferry[n] = b.ferry[n] || { t: 0 }; }
 function ferryAdd(n, d) { const f = ferryData(n); f.t = Math.max(0, Math.min(200, f.t + d)); }
@@ -9155,7 +9149,7 @@ function ferryMonthly() {
   window.spotPlaces = function (n, L) {
     const ps = sp.apply(this, arguments); if (!Array.isArray(ps) || !isFerry(n)) return ps;
     const f = ferryData(n), at = Math.max(0, ps.length - 1);
-    const add = [['搭船', '船', `30 兩、1 點直達其他渡口或沿水大城。${ensureBiz().boat ? '（你有船，免費）' : '也可以買自己的船。'}`, `showBoat('${n}')`],
+    const add = [FERRIES[n] ? ['買船', '舟', ensureBiz().boat ? '你有自己的船：載貨 ＋50、渡船生意每月進帳。' : '3000 兩買船：載貨 ＋50、開渡船生意每月進帳。', `showBoat('${n}')`] : ['搭船', '船', `30 兩、1 點直達黃河渡口、長江渡口或沿水大城。${ensureBiz().boat ? '（你有船，免費）' : ''}`, `showBoat('${n}')`],
       ['碼頭扛貨', '扛', `1 點：賺（20＋臂力×2）× 倍率，渡口信任 ＋3。`, `ferryPort('${n}')`],
       ['釣魚', '魚', '時機小遊戲，每旬 3 次。', 'fishGame()'],
       ['打撈沉船', '撈', '1 點：天命輪盤・福緣，大凶會遇水怪。', `salvage('${n}')`],
