@@ -8771,14 +8771,14 @@ function bizMonthly() {
   const b = ensureBiz(), M = mIndex(P.t), msgs = [];
   b.invest = b.invest.filter(v => {
     if (v.due > M) return true;
-    let r = Math.random() * 100, mult = 0; for (const [m, p] of INV_ODDS[v.k]) { if (r < p) { mult = m; break; } r -= p; }
+    let r = Math.random() * 100, mult = 0; for (const [m, p] of INV_ODDS[v.k]) { if (r < p) { mult = m; break; } r -= p; } if (mult === 0 && v.k === '水路' && b.pirate) mult = 0.5;
     const back = mult > 1 ? Math.round(v.amt + v.amt * (mult - 1) * incomeMul()) : Math.round(v.amt * mult);
     P.silver += back; msgs.push(`${v.k}${mult >= 1.5 ? '滿載而歸' : mult > 0 ? '折損了一半' : '全軍覆沒'}，${v.amt} 兩回來 ${back} 兩`); return false;
   });
   b.cara = b.cara.filter(c => {
     if (c.due > M) return true;
     const foes = typeof knownNPCs === 'function' ? knownNPCs(P).filter(id => P.npcs[id].alive && P.npcs[id].fav < 0) : [];
-    const p = Math.max(0, 0.3 - 0.1 * c.guards + (foes.length ? 0.1 : 0) - Math.min(0.15, 0.05 * Object.keys((P.biz && P.biz.posts) || {}).length)); let robbed = chance(p), who = robbed ? (foes.length && chance(0.5) ? npcName(P, pick(foes)) : '山賊') : '';
+    const p = Math.max(0, 0.3 - 0.1 * c.guards + (foes.length ? 0.1 : 0) - Math.min(0.15, 0.05 * Object.keys((P.biz && P.biz.posts) || {}).length) - (P.biz && P.biz.pirate ? 0.1 : 0)); let robbed = chance(p), who = robbed ? (foes.length && chance(0.5) ? npcName(P, pick(foes)) : '山賊') : '';
     let got = 0, prof = 0;
     Object.entries(c.goods).forEach(([g, v]) => { let q = v[0]; if (robbed) q = Math.floor(q / 2); const sale = q * sellPrice(c.to, g); const pr = sale - Math.round(q * v[1]); got += sale; prof += pr; });
     const bonus = prof > 0 ? Math.round(prof * (incomeMul() - 1)) : 0; P.silver += got + bonus;
@@ -9042,6 +9042,131 @@ function passMonthly() {
   const ta = window.teamAllies;
   window.teamAllies = function (n) { const al = ta.apply(this, arguments); const b = ensureBiz(), M = mIndex(P.t); (b.vets || []).filter(v => v.until > M).forEach(v => { const a = makeAlly(v.sect, P.lv); a.name = v.name; a.filler = 1; al.push(a); }); return al; };
   const m = window.siegeMonthly; window.siegeMonthly = function () { if (m) m.apply(this, arguments); passMonthly(); };
+})();
+
+// ───────── 渡口 ─────────
+const FERRIES = {
+  風陵渡: { x: 420, y: 312, d: '黃河拐彎處的古渡，船夫吆喝聲不斷。' },
+  孟津渡: { x: 605, y: 282, d: '黃河邊的大渡口，商船往來如梭。' },
+  瓜洲渡: { x: 905, y: 372, d: '運河入江口，京口瓜洲一水間。' },
+  赤壁渡: { x: 610, y: 525, d: '長江邊的古戰場，江上漁火點點。' },
+  白帝渡: { x: 330, y: 478, d: '三峽入口，朝辭白帝彩雲間。' },
+};
+const WATER_CITIES = ['洛陽', '汴京', '襄陽', '江陵', '蘇州', '杭州', '泉州'];
+(function () { if (typeof KIND_LABEL !== 'undefined') KIND_LABEL.ferry = '渡口'; Object.entries(FERRIES).forEach(([n, o]) => { LOCS[n] = { type: 'spot', kind: 'ferry', x: o.x, y: o.y, desc: o.d, fog: 1 }; if (typeof NEW_LOCS !== 'undefined') NEW_LOCS[n] = { k: 'ferry', x: o.x, y: o.y, d: o.d }; }); })();
+function isFerry(n) { return !!FERRIES[n] || n === '陰陽渡'; }
+function ferryData(n) { const b = ensureBiz(); b.ferry = b.ferry || {}; return b.ferry[n] = b.ferry[n] || { t: 0 }; }
+function ferryAdd(n, d) { const f = ferryData(n); f.t = Math.max(0, Math.min(200, f.t + d)); }
+function showBoat(n) {
+  const own = ensureBiz().boat, dests = [...Object.keys(FERRIES), '陰陽渡', ...WATER_CITIES].filter(x => x !== n);
+  modal(`<h2 class="brush">${n}・搭船</h2><p class="muted">${own ? '坐自己的船，免費' : '船資 30 兩'}，1 行動點直達。路上 10% 遇水匪${ensureBiz().pirate ? '（你是水匪的人，他們不會動你）' : ''}。</p>
+   <div class="col" style="gap:6px">${dests.map(d => `<button class="btn small" onclick="boatGo('${d}')">${d}${WATER_CITIES.includes(d) ? '（大城）' : ''}</button>`).join('')}</div>
+   ${own ? '' : `<button class="btn" style="margin-top:8px" ${P.silver < 3000 ? 'disabled' : ''} onclick="boatBuy()">買一艘船（3000 兩：搭船免費、載貨 ＋50、開渡船生意）</button>`}
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function boatBuy() { if (P.silver < 3000 || ensureBiz().boat) return; P.silver -= 3000; ensureBiz().boat = 1; jlog('大事', '買了一艘船'); save(); toast('買下一艘船！'); showBoat(P.loc); }
+function boatArrive(d) { P.loc = d; P.visited = P.visited || {}; P.visited[d] = 1; save(); arrive(); }
+function boatGo(d) {
+  const b = ensureBiz(); if (!b.boat && P.silver < 30) return toast('船資不夠'); if (!needAP()) return;
+  if (!b.boat) P.silver -= 30; spendAP(1); closeModal();
+  if (!b.pirate && chance(0.1)) {
+    const es = Array.from({ length: R(2, 3) }, (_, i) => { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv, 45 + P.lv * 8); e.name = i ? '水匪' : '水匪頭目'; return e; });
+    return modal(`<h2 class="brush">水匪</h2><p>船到江心，幾艘快艇圍了上來：「留下買路錢！」</p><button class="btn red" id="pgo">打</button>`, {}), $('#pgo').onclick = () => { closeModal(); startBattle({ meet: '團戰', enemies: es, allies: teamAllies(2), mode: '一般', title: '江上水匪', enemiesInfo: info(es), next: r => { if (r !== 'win') { const l = Math.floor(P.silver * 0.2); P.silver -= l; toast(`被搶走 ${l} 兩`); } boatArrive(d); } }); };
+  }
+  toast(`船到${d}`); boatArrive(d);
+}
+function ferryPort(n) { if (!needAP()) return; spendAP(1); const g = Math.round((20 + P.a.臂力 * 2) * incomeMul()); P.silver += g; ferryAdd(n, 3); save(); toast(`扛了一天貨，賺 ${g} 兩（渡口信任 ＋3）`); showHub(); }
+function showFerryBoss(n) {
+  const f = ferryData(n), done = P.life && P.life.once && P.life.once['fg' + n] === xunKey();
+  modal(`<h2 class="brush">${n}・渡口管事</h2><p>渡口信任 <b>${f.t}</b>。90 以上可承包過河費。${f.lease ? '<br><b>你承包了這裡的過河費。</b>' : ''}</p><p class="muted">送禮（每旬一次）${done ? '：這一旬送過了' : ''}</p>
+   <div class="col" style="gap:6px">${GIFTS.map(([k, c, v], i) => `<button class="btn small" ${done || P.silver < c ? 'disabled' : ''} onclick="ferryGift('${n}',${i})">${k} ${c} 兩 → ＋${v}</button>`).join('')}</div>
+   ${f.lease ? '' : `<button class="btn" style="margin-top:8px" ${f.t < 90 || P.silver < 4000 ? 'disabled' : ''} onclick="ferryLease('${n}')">承包過河費（4000 兩，每月 ${Math.round(250 * incomeMul())} 兩）</button>`}
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function ferryGift(n, i) { const [k, c, v] = GIFTS[i]; if (P.silver < c) return; if (!lifeOnce('fg' + n)) return toast('這一旬送過了'); P.silver -= c; ferryAdd(n, v); save(); showFerryBoss(n); }
+function ferryLease(n) { const f = ferryData(n); if (f.t < 90 || P.silver < 4000 || f.lease) return; P.silver -= 4000; f.lease = 1; jlog('大事', `承包了${n}過河費`); save(); showFerryBoss(n); }
+// 釣魚：時機小遊戲
+const FISH = [['鯉魚', 20, 45], ['鱸魚', 50, 30], ['鱖魚', 90, 15], ['金鯉', 300, 6], ['龍鬚魚', 0, 4]];
+function fishGame() {
+  const b = ensureBiz(), k = xunKey(); b.fish = b.fish && b.fish.k === k ? b.fish : { k, n: 0 };
+  if (b.fish.n >= 3) return toast('這一旬釣了 3 次，魚都被你嚇跑了');
+  modal(`<h2 class="brush">釣魚</h2><p class="muted">指針進到紅色區域時按「收竿」！（這一旬還能釣 ${3 - b.fish.n} 次）</p>
+   <div id="fbar" style="position:relative;height:28px;background:var(--paper2);border:2px solid var(--ink);border-radius:6px;overflow:hidden"><div id="fzone" style="position:absolute;top:0;bottom:0;background:rgba(190,40,40,.55)"></div><div id="fneedle" style="position:absolute;top:0;bottom:0;width:4px;background:var(--ink)"></div></div>
+   <button class="btn red" id="fpull" style="margin-top:10px;width:100%">收竿</button>`);
+  const zw = 14 + Math.min(10, Math.floor((P.a.福緣 || 0) / 5)), zl = R(10, 86 - zw); $('#fzone').style.left = zl + '%'; $('#fzone').style.width = zw + '%';
+  let x = 0, dir = 1, sp = 1.6 + Math.random(); const tick = setInterval(() => { x += dir * sp; if (x >= 99 || x <= 0) dir *= -1; const el = $('#fneedle'); if (!el) return clearInterval(tick); el.style.left = x + '%'; }, 16);
+  $('#fpull').onclick = () => {
+    clearInterval(tick); b.fish.n++; const hit = x >= zl && x <= zl + zw;
+    let out = '魚跑了……';
+    if (hit) { let r = Math.random() * 100, f = FISH[0]; for (const it of FISH) { if (r < it[2]) { f = it; break; } r -= it[2]; } if (f[0] === '龍鬚魚') { P.xin = Math.min(xinMax(P), P.xin + 30); out = '釣到罕見的<b>龍鬚魚</b>！煮了一鍋湯，心境 ＋30。'; } else { const g = Math.round(f[1] * incomeMul()); P.silver += g; out = `釣到一條<b>${f[0]}</b>，賣了 ${g} 兩。`; } }
+    save(); modal(`<h2 class="brush">${hit ? '上鉤了！' : '落空'}</h2><p>${out}</p><button class="btn" onclick="fishGame()">再釣</button> <button class="btn ghost" onclick="closeModal()">收工</button>`);
+  };
+}
+function salvage(n) {
+  if (!needAP()) return; spendAP(1);
+  fateWheel('打撈沉船', '福緣', r => {
+    const m = incomeMul();
+    if (r === 0) { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv + 2, 120 + P.lv * 12); e.name = '江底水怪'; return startBattle({ enemies: [e], allies: [], mode: '一般', title: '水怪', enemiesInfo: info([e]), next: rr => { if (rr === 'win') { const g = Math.round(500 * m); P.silver += g; toast(`宰了水怪，在牠窩裡找到 ${g} 兩`); } save(); showHub(); } }); }
+    let txt = '';
+    if (r === 4) { const pool = cardList(c => isItem(c) && c.r === '精' && !c.fx.locked); const it = pool.length ? pick(pool).n : null; if (it) P.items[it] = (P.items[it] || 0) + 1; const g = Math.round(1000 * m); P.silver += g; txt = `撈到一箱沉船寶物：${it ? `【${it}】和 ` : ''}${g} 兩！`; }
+    else if (r === 3) { const g = Math.round(300 * m); P.silver += g; txt = `撈到一袋碎銀 ${g} 兩。`; }
+    else if (r === 2) { const g = Math.round(100 * m); P.silver += g; txt = `撈到幾件瓷器，賣了 ${g} 兩。`; }
+    else txt = '撈了半天只撈到破漁網。';
+    save(); modal(`<h2 class="brush">打撈沉船</h2><p>${txt}</p><button class="btn" onclick="closeModal();showHub()">好</button>`);
+  });
+}
+// 水匪寨
+function showPirates(n) {
+  const b = ensureBiz(), M = mIndex(P.t), f = ferryData(n), did = f.raid === M;
+  modal(`<h2 class="brush">${n}・水匪寨</h2>${b.pirate ? `<p>你是水匪的人，每月分贓 ${Math.round(400 * incomeMul())} 兩。自己的渡船不被劫、商隊比較安全。</p><button class="btn ghost" onclick="pirateLeave()">金盆洗手，退出水匪</button>` :
+    `<p class="muted">江上水匪橫行。剿匪連打 3 場（不回血），領賞（500＋等級×30）× 收入倍率、正 ＋3、渡口信任 ＋15，每個渡口每月一次。或者乾脆入夥。</p><button class="btn red" ${did ? 'disabled' : ''} onclick="closeModal();pirateWave('${n}',1)">剿匪${did ? '（這個月剿過了）' : ''}</button> <button class="btn" onclick="pirateJoin()">加入水匪</button>`}
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function pirateWave(n, w) {
+  ferryData(n).raid = mIndex(P.t);
+  const es = Array.from({ length: 2 + w }, (_, i) => { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv + w - 1, 45 + P.lv * (8 + w)); e.name = i ? '水匪' : ['水匪小頭目', '水匪二當家', '水匪大當家'][w - 1]; return e; });
+  startBattle({ meet: '團戰', enemies: es, allies: teamAllies(2), mode: '一般', canFlee: false, title: `剿匪・第 ${w} 場`, enemiesInfo: info(es), next: r => {
+    if (r !== 'win') { toast('剿匪失敗'); return showHub(); }
+    if (w < 3) return modal(`<h2 class="brush">第 ${w} 場拿下</h2><p>水寨深處還有人！</p><button class="btn red" onclick="closeModal();pirateWave('${n}',${w + 1})">繼續</button>`);
+    const g = Math.round((500 + P.lv * 30) * incomeMul()); P.silver += g; P.zheng = (P.zheng || 0) + 3; ferryAdd(n, 15); P.newsQ.push(`${P.name}端了${n}的水匪寨！`); save();
+    modal(`<h2 class="brush">水寨蕩平</h2><p>官府賞銀 ${g} 兩、正 ＋3、渡口信任 ＋15。</p><button class="btn" onclick="closeModal();showHub()">好</button>`);
+  } });
+}
+function pirateJoin() { const b = ensureBiz(); b.pirate = 1; P.xie = (P.xie || 0) + 2; jlog('大事', '加入水匪'); save(); closeModal(); toast('你成了水匪的人'); }
+function pirateLeave() { ensureBiz().pirate = 0; save(); closeModal(); toast('你退出了水匪'); }
+// 龍舟賽
+function dragonBoat(n) {
+  const b = ensureBiz(); if (P.t.m !== 5) return toast('龍舟賽在五月端午'); if (b.dragon === P.t.y) return toast('今年的龍舟賽參加過了');
+  modal(`<h2 class="brush">${n}・端午龍舟賽</h2><p class="muted">自己下場划（天命輪盤・身法）：大吉奪魁 ${Math.round(2000 * incomeMul())}、吉 ${Math.round(800 * incomeMul())}、平 ${Math.round(300 * incomeMul())} 兩。或下注押一隊，三成機率贏三倍。</p>
+   <button class="btn red" onclick="dragonRow()">自己下場划</button>
+   <div class="row" style="gap:6px;margin-top:8px">${[100, 300, 1000].map(v => `<button class="btn small" ${P.silver < v ? 'disabled' : ''} onclick="dragonBet(${v})">押 ${v} 兩</button>`).join('')}</div>
+   <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function dragonRow() { const b = ensureBiz(); b.dragon = P.t.y; closeModal(); fateWheel('龍舟賽', '身法', r => { const g = Math.round([0, 0, 300, 800, 2000][r] * incomeMul()); P.silver += g; save(); modal(`<h2 class="brush">${['翻船了', '墊底', '中游', '第二名', '奪魁！'][r]}</h2><p>${g ? `得到獎金 ${g} 兩。` : '一毛錢都沒拿到，還喝了一肚子江水。'}</p><button class="btn" onclick="closeModal();showHub()">好</button>`); }); }
+function dragonBet(v) { const b = ensureBiz(); if (P.silver < v) return; b.dragon = P.t.y; P.silver -= v; const win = chance(0.3); if (win) P.silver += v * 3; save(); closeModal(); toast(win ? `押中了！贏回 ${v * 3} 兩` : `押的那隊輸了，${v} 兩泡湯`); }
+function ferryMonthly() {
+  const b = ensureBiz(), msgs = [];
+  if (b.boat) { if (!b.pirate && chance(0.1)) msgs.push('渡船被水匪劫了，本月沒收入'); else { const g = Math.round(200 * incomeMul()); P.silver += g; msgs.push(`渡船 ${g} 兩`); } }
+  Object.entries(b.ferry || {}).forEach(([n, f]) => { if (f.lease) { const g = Math.round(250 * incomeMul()); P.silver += g; msgs.push(`${n}過河費 ${g} 兩`); } });
+  if (b.pirate) { const g = Math.round(400 * incomeMul()); P.silver += g; P.xie = (P.xie || 0) + 2; addWanted(1, '水匪'); msgs.push(`水匪分贓 ${g} 兩`); }
+  if (msgs.length) P.newsQ.push(`水上進帳：${msgs.join('；')}。`);
+}
+(function () {
+  const sp = window.spotPlaces;
+  window.spotPlaces = function (n, L) {
+    const ps = sp.apply(this, arguments); if (!Array.isArray(ps) || !isFerry(n)) return ps;
+    const f = ferryData(n), at = Math.max(0, ps.length - 1);
+    const add = [['搭船', '船', `30 兩、1 點直達其他渡口或沿水大城。${ensureBiz().boat ? '（你有船，免費）' : '也可以買自己的船。'}`, `showBoat('${n}')`],
+      ['碼頭扛貨', '扛', `1 點：賺（20＋臂力×2）× 倍率，渡口信任 ＋3。`, `ferryPort('${n}')`],
+      ['釣魚', '魚', '時機小遊戲，每旬 3 次。', 'fishGame()'],
+      ['打撈沉船', '撈', '1 點：天命輪盤・福緣，大凶會遇水怪。', `salvage('${n}')`],
+      ['水匪寨', '匪', ensureBiz().pirate ? '你是水匪的人。' : '剿匪領賞，或加入水匪分贓。', `showPirates('${n}')`],
+      ['渡口管事', '管', `渡口信任 ${f.t}${f.lease ? '・你承包了過河費' : ''}。送禮、承包過河費。`, `showFerryBoss('${n}')`]];
+    if (P.t.m === 5) add.push(['端午龍舟賽', '龍', '自己下場划或下注（每年一次）。', `dragonBoat('${n}')`]);
+    ps.splice(at, 0, ...add); return ps;
+  };
+  const cc = window.cargoCap; window.cargoCap = function () { return cc.apply(this, arguments) + (ensureBiz().boat ? 50 : 0); };
+  const m = window.siegeMonthly; window.siegeMonthly = function () { if (m) m.apply(this, arguments); ferryMonthly(); };
 })();
 
 ;
