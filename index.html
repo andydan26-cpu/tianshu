@@ -6676,7 +6676,7 @@ function showStable() {
   ensureLife(P);
   const cur = P.mount ? `${typeof imgTag === 'function' ? imgTag('mt_' + P.mount, 'petimg', 80) : ''}目前坐騎：<b>${P.mount}</b>（${MOUNTS[P.mount].d}趕路 −${Math.round(MOUNTS[P.mount].r * 100)}%）` : '你還沒有坐騎，靠兩條腿走江湖。';
   modal(`<h2 class="brush">車馬行</h2><p>${cur}</p><p class="muted">身上 ${P.silver} 兩。同時只能有一匹，換新的舊的折半賣回（仙鶴不能賣）。</p>
-   <div class="col" style="gap:6px">${Object.entries(MOUNTS).filter(([, m]) => m.p).map(([n, m]) => `<div class="panel row" style="justify-content:space-between;align-items:center">${typeof imgTag === 'function' ? imgTag('mt_' + n, 'petimg', 60) : ''}<div style="flex:1"><b>${n}</b>　${m.p} 兩<div class="muted" style="font-size:13px">趕路 −${Math.round(m.r * 100)}%。${m.d}</div></div>
+   <div class="col" style="gap:6px">${Object.entries(MOUNTS).filter(([n, m]) => m.p && n !== '馬車').map(([n, m]) => `<div class="panel row" style="justify-content:space-between;align-items:center">${typeof imgTag === 'function' ? imgTag('mt_' + n, 'petimg', 60) : ''}<div style="flex:1"><b>${n}</b>　${m.p} 兩<div class="muted" style="font-size:13px">趕路 −${Math.round(m.r * 100)}%。${m.d}</div></div>
     <button class="btn small" ${P.mount === n || P.silver < m.p - (P.mount && MOUNTS[P.mount].p ? Math.floor(MOUNTS[P.mount].p / 2) : 0) ? 'disabled' : ''} onclick="buyMount('${n}')">${P.mount === n ? '已擁有' : '買'}</button></div>`).join('')}</div>
    <button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
 }
@@ -7044,7 +7044,7 @@ const repTier = () => REP_TIERS.find(t => P.eco.rep >= t[0]);
 const buyPrice = (c, g) => Math.max(1, Math.round(ecoPrice(c, g) * 1.08 * (1 - repTier()[2])));
 const sellPrice = (c, g) => Math.max(1, Math.floor(ecoPrice(c, g) * 0.92));
 function cargoCap() {
-  const m = P.mount; let c = !m ? 5 : m === '馬車' ? 30 : m === '仙鶴' ? 8 : 12;
+  cartFix(); const m = P.mount; let c = (!m ? 5 : m === '仙鶴' ? 8 : 12) + 30 * (P.carts || 0);
   if (P.eco.rep >= 150) c += 10; return c;
 }
 const cargoN = () => Object.values(P.eco.cargo).reduce((a, v) => a + v[0], 0);
@@ -8857,6 +8857,24 @@ function smugMonthly() { const b = ensureBiz(); if (b.smug && mIndex(P.t) > b.sm
   window.showGuild = function () {
     const r = sg.apply(this, arguments);
     if (BIG_CITIES.includes(P.loc)) { const h = document.querySelector('#modal h2'); if (h) h.insertAdjacentHTML('afterend', `<div class="row" style="gap:6px;margin:6px 0"><button class="btn small" onclick="showInvest()">入股商隊／商船</button><button class="btn small" onclick="showCaravan()">自組商隊</button></div>`); }
+    return r;
+  };
+})();
+
+// ───────── 馬車：可買多部，載貨 ＋30／部；第 2 部起每多一部趕路 ＋1 行動點 ─────────
+const CART_P = 900;
+function cartFix() { if (typeof P === 'undefined' || !P) return; if (P.mount === '馬車') { P.mount = null; P.carts = Math.max(1, P.carts || 0); } P.carts = P.carts || 0; }
+function cartBuy() { cartFix(); if (P.silver < CART_P) return toast('銀兩不夠'); P.silver -= CART_P; P.carts++; jlog('日常', `買了第 ${P.carts} 部馬車`); save(); toast(`買了一部馬車（共 ${P.carts} 部，可載 ${cargoCap()} 件）`); showStable(); }
+function cartSell() { cartFix(); if (!P.carts) return; if (cargoN() > cargoCap() - 30) return toast('車上的貨太多，賣掉這部會裝不下'); P.carts--; P.silver += CART_P / 2; save(); toast(`賣掉一部馬車，拿回 ${CART_P / 2} 兩`); showStable(); }
+(function () {
+  const tc = window.travelCost;
+  window.travelCost = function () { cartFix(); return tc.apply(this, arguments) + Math.max(0, (P.carts || 0) - 1); };
+  const ss = window.showStable;
+  window.showStable = function () {
+    cartFix(); const r = ss.apply(this, arguments); const box = document.querySelector('#modal .col'); if (!box) return r;
+    const n = P.carts || 0;
+    box.insertAdjacentHTML('beforebegin', `<div class="panel" style="padding:8px;margin-bottom:8px">${typeof imgTag === 'function' ? imgTag('mt_馬車', 'petimg', 60) : ''}<b>馬車</b>（不算坐騎，可以騎馬同時拉車）<br>目前 <b>${n}</b> 部，載貨上限 ${cargoCap()} 件。每部 ＋30 件，${CART_P} 兩；第 2 部起每多一部，趕路多 1 行動點${n > 1 ? `（現在每趟 ＋${n - 1}）` : ''}。<br>
+      <button class="btn small" style="margin-top:6px" ${P.silver < CART_P ? 'disabled' : ''} onclick="cartBuy()">買一部馬車（${CART_P} 兩）</button> <button class="btn small ghost" style="margin-top:6px" ${n ? '' : 'disabled'} onclick="cartSell()">賣掉一部（${CART_P / 2} 兩）</button></div>`);
     return r;
   };
 })();
