@@ -8778,7 +8778,7 @@ function bizMonthly() {
   b.cara = b.cara.filter(c => {
     if (c.due > M) return true;
     const foes = typeof knownNPCs === 'function' ? knownNPCs(P).filter(id => P.npcs[id].alive && P.npcs[id].fav < 0) : [];
-    const p = Math.max(0, 0.3 - 0.1 * c.guards + (foes.length ? 0.1 : 0)); let robbed = chance(p), who = robbed ? (foes.length && chance(0.5) ? npcName(P, pick(foes)) : '山賊') : '';
+    const p = Math.max(0, 0.3 - 0.1 * c.guards + (foes.length ? 0.1 : 0) - Math.min(0.15, 0.05 * Object.keys((P.biz && P.biz.posts) || {}).length)); let robbed = chance(p), who = robbed ? (foes.length && chance(0.5) ? npcName(P, pick(foes)) : '山賊') : '';
     let got = 0, prof = 0;
     Object.entries(c.goods).forEach(([g, v]) => { let q = v[0]; if (robbed) q = Math.floor(q / 2); const sale = q * sellPrice(c.to, g); const pr = sale - Math.round(q * v[1]); got += sale; prof += pr; });
     const bonus = prof > 0 ? Math.round(prof * (incomeMul() - 1)) : 0; P.silver += got + bonus;
@@ -8808,8 +8808,8 @@ function smugCaught(next) {
   const b = ensureBiz(); const s = b.smug; b.smug = null; addWanted(2, '走私');
   let txt = `${s.g}全部被沒收，懸賞 ＋2。`;
   if ((P.wanted || 0) >= 5 && chance(0.3)) {
-    const pool = [...b.farms.map(f => ['farm', f]), ...((P.eco && P.eco.shops) || []).map(s2 => ['shop', s2])];
-    if (pool.length) { const [k, x] = pick(pool); if (k === 'farm') { b.farms.splice(b.farms.indexOf(x), 1); txt += `<br><b style="color:var(--red)">官府順藤摸瓜，查封了你在${x.c}的一塊田！</b>`; } else { P.eco.shops.splice(P.eco.shops.indexOf(x), 1); txt += `<br><b style="color:var(--red)">官府順藤摸瓜，查封了你在${x.c}的${x.t}！</b>`; } jlog('大事', '走私被抓，產業遭查封'); }
+    const pool = [...b.farms.map(f => ['farm', f]), ...((P.eco && P.eco.shops) || []).map(s2 => ['shop', s2]), ...Object.keys(b.posts || {}).map(pn => ['post', pn])];
+    if (pool.length) { const [k, x] = pick(pool); if (k === 'post') { const ps0 = b.posts[x]; delete b.posts[x]; txt += `<br><b style="color:var(--red)">官府順藤摸瓜，查封了你在${x}的${ps0.t}！</b>`; } else if (k === 'farm') { b.farms.splice(b.farms.indexOf(x), 1); txt += `<br><b style="color:var(--red)">官府順藤摸瓜，查封了你在${x.c}的一塊田！</b>`; } else { P.eco.shops.splice(P.eco.shops.indexOf(x), 1); txt += `<br><b style="color:var(--red)">官府順藤摸瓜，查封了你在${x.c}的${x.t}！</b>`; } jlog('大事', '走私被抓，產業遭查封'); }
   }
   save(); modal(`<h2 class="brush">走私被查</h2><p>${txt}</p><button class="btn" id="smok">可惡</button>`); $('#smok').onclick = () => { closeModal(); next(); };
 }
@@ -8885,6 +8885,61 @@ function cartSell() { cartFix(); if (!P.carts) return; if (cargoN() > cargoCap()
     return r;
   };
 })();
+
+// ───────── 驛站開店 ─────────
+const POST_T = { 茶棚: [300, 15], 雜貨鋪: [600, 30], 馬廄: [800, 40], 客棧: [1200, 60] };
+const POST_UP = [1, 1.5, 2.5], POST_MUL = [1, 1.6, 2.4];
+function isPost(n) { return typeof NEW_LOCS !== 'undefined' && NEW_LOCS[n] && NEW_LOCS[n].k === 'post'; }
+function postShops() { const b = ensureBiz(); return b.posts = b.posts || {}; }
+function postNear(n) { const L = LOCS[n]; let best = null, d = 1e9; BIG_CITIES.forEach(c => { const C = LOCS[c]; const dd = Math.hypot(C.x - L.x, C.y - L.y); if (dd < d) { d = dd; best = c; } }); return [best, d]; }
+function postIncome(n) {
+  const s = postShops()[n]; if (!s) return 0; const [c, d] = postNear(n), L = LOCS[n], M = mIndex(P.t);
+  let v = POST_T[s.t][1] * POST_MUL[s.lv - 1] * (d < 150 ? 1.4 : d < 300 ? 1.1 : 0.8) * (L.x < 300 ? 1.2 : 1);
+  const ev = (P.eco && P.eco.ev || []).filter(e => e.c === c && M < e.until).map(e => e.n);
+  if (ev.includes('戰亂') || ev.includes('商路斷絕')) v *= 0.5; if (ev.includes('朝廷貢品')) v *= 1.3; if ([1, 7, 12].includes(P.t.m)) v *= 1.3;
+  v *= 1 + Math.min(0.5, 0.1 * (P.carts || 0)) * (s.t === '馬廄' ? 2 : 1) + ((ensureBiz().cara || []).length ? 0.2 : 0);
+  return Math.round(v * incomeMul());
+}
+function showPostShop(n) {
+  const s = postShops()[n], [c, d] = postNear(n);
+  if (!s) return modal(`<h2 class="brush">${n}・開店</h2><p class="muted">每個驛站只能開一間，之後可升級到 3 級。離最近的大城${c} ${Math.round(d)} 里${LOCS[n].x < 300 ? '，位在絲路上' : ''}。身上 ${P.silver} 兩。</p>
+     <div class="col" style="gap:6px">${Object.entries(POST_T).map(([t, [p, i]]) => `<button class="btn" ${P.silver < p ? 'disabled' : ''} onclick="postOpen('${n}','${t}')">開${t}（${p} 兩，基本月收 ${i}）</button>`).join('')}</div><button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+  const up = s.lv < 3 ? Math.round(POST_T[s.t][0] * POST_UP[s.lv]) : 0;
+  modal(`<h2 class="brush">${n}・${s.t}（${s.lv} 級）</h2><p>預估本月收入 <b>${postIncome(n)}</b> 兩（地點、市場事件、你的馬車與商隊、收入倍率都已算進去）。</p><p class="muted">在自己的驛站歇腳免費。山賊、仇人可能來找麻煩。</p>
+    ${s.lv < 3 ? `<button class="btn" ${P.silver < up ? 'disabled' : ''} onclick="postUp('${n}')">升到 ${s.lv + 1} 級（${up} 兩）</button>` : '<p>已經是最高級。</p>'}<button class="btn ghost" style="margin-top:8px" onclick="closeModal()">離開</button>`, { closable: 1 });
+}
+function postOpen(n, t) { const ps = postShops(); if (ps[n] || P.silver < POST_T[t][0]) return; P.silver -= POST_T[t][0]; ps[n] = { t, lv: 1 }; jlog('大事', `在${n}開了${t}`); save(); showPostShop(n); }
+function postUp(n) { const s = postShops()[n]; if (!s || s.lv >= 3) return; const up = Math.round(POST_T[s.t][0] * POST_UP[s.lv]); if (P.silver < up) return; P.silver -= up; s.lv++; save(); toast(`${s.t}升到 ${s.lv} 級`); showPostShop(n); }
+function postMonthly() {
+  const ps = postShops(), msgs = []; const foes = typeof knownNPCs === 'function' ? knownNPCs(P).filter(id => P.npcs[id].alive && P.npcs[id].fav < 0) : [];
+  Object.keys(ps).forEach(n => {
+    const s = ps[n]; let v = postIncome(n);
+    if (chance(0.08)) { if (P.loc === n) { P.eventQ.push({ k: 'postRaid', n }); } else { msgs.push(`${n}${s.t}被山賊搶了，本月沒收入`); return; } }
+    if (foes.length && chance(0.05)) { const who = npcName(P, pick(foes)); s.lv--; if (s.lv <= 0) { delete ps[n]; msgs.push(`${who}派人砸了你在${n}的${s.t}，店收掉了`); return; } msgs.push(`${who}派人砸了你在${n}的${s.t}（降為 ${s.lv} 級）`); v = Math.round(v / 2); }
+    P.silver += v; msgs.push(`${n}${s.t} ${v} 兩`);
+  });
+  if (msgs.length) P.newsQ.push(`驛站帳房回報：${msgs.join('；')}。`);
+}
+function postRaidEvent(ev) {
+  const n = ev.n, s = postShops()[n]; if (!s) return true;
+  const es = [0, 1, 2].map(i => { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv, 45 + P.lv * 8); e.name = i ? '劫店山賊' : '山賊頭目'; return e; });
+  modal(`<h2 class="brush">山賊劫店</h2><p>一群山賊衝進你在${n}的${s.t}要搶錢，正好被你撞見！</p><button class="btn red" id="prgo">打</button>`);
+  $('#prgo').onclick = () => { closeModal(); startBattle({ meet: '團戰', enemies: es, allies: typeof teamAllies === 'function' ? teamAllies(2) : [], mode: '一般', title: `守住${n}${s.t}`, enemiesInfo: info(es), next: r => { if (r === 'win') { const v = postIncome(n); P.silver += v; toast(`守住了，本月收入 ${v} 兩照收`); } else toast('店被搶了，本月沒收入'); save(); showHub(); } }); };
+  return true;
+}
+(function () {
+  const sp = window.spotPlaces;
+  window.spotPlaces = function (n, L) {
+    const ps = sp.apply(this, arguments); if (!Array.isArray(ps) || !L || L.kind !== 'post') return ps;
+    const s = postShops()[n];
+    ps.splice(Math.max(0, ps.length - 1), 0, ['驛站店鋪', '店', s ? `你的${s.t}（${s.lv} 級），預估本月 ${postIncome(n)} 兩。` : '開一間茶棚、雜貨鋪、馬廄或客棧，每月收錢。', `showPostShop('${n}')`]);
+    if (s) { const i = ps.findIndex(x => x[0] === '驛站歇腳'); if (i >= 0) ps[i] = ['驛站歇腳', '驛', '自己的店，免費歇腳不限次數：氣血回 30%。', `postRestFree('${n}')`]; }
+    return ps;
+  };
+  const m = window.siegeMonthly; window.siegeMonthly = function () { if (m) m.apply(this, arguments); postMonthly(); };
+  const e = window.siegeEvent; window.siegeEvent = function (ev) { if (ev.k === 'postRaid') return postRaidEvent(ev); return e.apply(this, arguments); };
+})();
+function postRestFree(n) { P.hp = Math.min(P.maxhp, P.hp + Math.round(P.maxhp * 0.3)); save(); toast('在自家驛站歇腳，氣血回 30%'); showHub(); }
 
 ;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
