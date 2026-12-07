@@ -7511,14 +7511,14 @@ function ghostBet(v) {
   fateWheel('賭命骰', '福緣', r => {
     if (r >= 3) { const m = r === 4 ? 4 : 2; P.silver += v * m; save(); return modal(`<h2 class="brush">贏了！</h2><p>拿回 ${v * m} 兩。莊家的臉好像笑了一下。</p><button class="btn" onclick="closeModal();showHub()">好</button>`); }
     save(); modal(`<h2 class="brush">輸了</h2><p>${v} 兩被一陣陰風捲走。沒有臉的莊家伸出枯手：「錢不夠抵……拿命來還。」</p>
-      <div class="col" style="gap:6px"><button class="btn" onclick="ghostSell()">賣命 1 年（替莊家做牛做馬，時間直接過一年）</button><button class="btn red" onclick="ghostRun(${v})">逃跑（天命輪盤・身法，平以下要打天仙）</button></div>`);
+      <div class="col" style="gap:6px"><button class="btn" onclick="ghostSell()">賣命 1 年（替莊家做牛做馬，時間直接過一年）</button><button class="btn red" onclick="ghostRun(${v})">逃跑（天命輪盤・身法，只有大吉逃得掉，其他要打天仙）</button></div>`);
   });
 }
 function ghostSell() { closeModal(); skipYears(1); jlog('大事', '在鬼市賣命一年'); P.newsQ.push(`${P.name}失蹤了一年，據說是被鬼市莊家抓去做苦工。`); save(); modal(`<h2 class="brush">做牛做馬一年</h2><p>你在鬼市替莊家搬了一年的棺材。一年過去，江湖人物都各自變強了。</p><button class="btn" onclick="closeModal();showHub()">重見天日</button>`); }
 function ghostRun(v) {
   closeModal();
   fateWheel('逃離鬼市', '身法', r => {
-    if (r >= 3) { save(); return modal(`<h2 class="brush">逃掉了</h2><p>你一路狂奔，回頭一看，鬼市的燈火已經不見了。</p><button class="btn" onclick="closeModal();showHub()">呼……</button>`); }
+    if (r === 4) { save(); return modal(`<h2 class="brush">逃掉了</h2><p>你一路狂奔，回頭一看，鬼市的燈火已經不見了。</p><button class="btn" onclick="closeModal();showHub()">呼……</button>`); }
     const es = xianMake(4); es[0].name = '鬼市莊家・天仙真身';
     modal(`<h2 class="brush" style="color:var(--red)">莊家現出真身</h2><p>沒有臉的莊家脫下斗篷，竟是一位天仙：「欠債想跑？」</p><p class="muted">打贏：放你走並還你押金 ×4；打輸：被鎮壓 3 年（邪值歸零、屬性減半）。</p><button class="btn red" id="gdgo">拚了</button>`);
     $('#gdgo').onclick = () => { closeModal(); startBattle({ meet: '團戰', enemies: es, allies: teamAllies(3), mode: '一般', canFlee: false, title: '鬼市・天仙', enemiesInfo: info(es), next: rr => {
