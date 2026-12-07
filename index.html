@@ -9162,6 +9162,21 @@ function ferryMonthly() {
   const m = window.siegeMonthly; window.siegeMonthly = function () { if (m) m.apply(this, arguments); ferryMonthly(); };
 })();
 
+// 陰陽渡也有黑市功能
+(function () {
+  const sp = window.spotPlaces;
+  window.spotPlaces = function (n, L) {
+    const ps = sp.apply(this, arguments); if (!Array.isArray(ps) || !L || L.kind !== 'ghost') return ps;
+    const b = ensureBiz(), at = Math.max(0, ps.length - 1);
+    ps.splice(at, 0,
+      ['奇貨', '奇', '渡口暗攤：每旬 3 張別派精品招式，價高。', `blackGoods('${n}')`],
+      ['銷贓', '贓', `身上的貨照基本價全收，不壓價。（${cargoN()} 件）`, 'blackFence()'],
+      ['洗白', '洗', P.wanted ? `懸賞 ${P.wanted} 級，每級 250 兩。` : '你沒有案底。', 'blackClean()'],
+      ['走私', '私', `接私鹽、罌粟、軍火的走私單，送到指定大城交貨。${b.smug ? `（進行中：→${b.smug.to}）` : ''}`, `showSmuggle('${n}')`]);
+    return ps;
+  };
+})();
+
 ;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
 // 全部用 Web Audio 即時合成，不帶任何音檔
