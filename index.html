@@ -9198,6 +9198,91 @@ function ferryMonthly() {
   };
 })();
 
+// ───────── 小鎮傳說（連環任務）─────────
+const TQ_CARDS = {
+  胡旋步: ['輕功', '—', '柔', '絕', '抽2', '本回合閃避 ＋25%', { dodge: 25 }],
+  涼州琵琶: ['嘴砲', '嘴砲', '陰', '絕', '心14', '全體；30% 混亂 1 回合', { aoe: 1, conf: [0.3, 1] }],
+  麥積佛光: ['內功', '—', '陽', '絕', '護16', '', {}],
+  楊家回馬槍: ['外功', '槍', '剛', '絕', '傷15', '', {}],
+  雲岡金身: ['內功', '—', '剛', '絕', '護18', '', {}],
+  老陳醋: ['道具', '—', '—', '精', '回50', '酸到發抖但很補', {}],
+  趵突泉水: ['道具', '—', '—', '精', '回80', '', {}],
+  揚州炒飯: ['道具', '—', '—', '精', '回60', '', {}],
+  徽墨點穴: ['暗器', '暗器', '陰', '絕', '傷10', '50% 混亂 1 回合', { conf: [0.5, 1] }],
+  青花瓷盾: ['道具', '—', '—', '精', '護20', '', {}],
+  阿嬤辣椒醬: ['道具', '—', '—', '精', '回40', '辣到流淚，精神百倍', {}],
+  柳州壽材: ['道具', '—', '—', '精', '—', '本場第一次致命傷保留 1 血', { st: ['護心', 99], self_st: 1 }],
+  蒼山雪: ['輕功', '—', '柔', '絕', '抽2', '本回合閃避 ＋20%', { dodge: 20 }],
+  滇池漁網: ['暗器', '暗器', '柔', '絕', '傷8', '全體', { aoe: 1 }],
+  袍哥一拳: ['外功', '拳掌', '剛', '絕', '傷16', '', {}],
+  明修棧道: ['輕功', '—', '柔', '絕', '抽3', '', {}],
+  戚家刀法: ['外功', '刀', '剛', '絕', '傷8×2', '', {}],
+  媽祖庇佑: ['內功', '—', '陽', '絕', '護14', '', {}],
+  西洋懷錶: ['道具', '—', '—', '精', '護15', '', {}],
+  天涯明月: ['嘴砲', '嘴砲', '陰', '絕', '心15', '', {}],
+};
+Object.entries(TQ_CARDS).forEach(([n, [t, w, x, r, v, e, fx]]) => { if (!CARDS[n]) CARDS[n] = Object.assign({ n, src: '鎮傳', t, w, x, r, v, e, fx }, parseVal(v)); });
+const TQ = {
+  樓蘭鎮: { who: '胡商阿里', a: '身法', card: '胡旋步', intro: '大鬍子胡商拉住你：「我的駝隊在沙漠被沙匪劫了，貨也沒了……」', st: [{ t: 'fight', foe: '沙匪', n: 3, txt: '去沙丘把沙匪趕走' }, { t: 'goods', g: '絲綢', q: 3, txt: '幫阿里補回 3 件絲綢' }] },
+  涼州鎮: { who: '琵琶女', a: '魅力', card: '涼州琵琶', intro: '酒肆裡的琵琶女愁眉苦臉：「葡萄美酒夜光杯……可我的曲子沒人聽懂。」', st: [{ t: 'wheel', a: '魅力', txt: '陪她合奏一曲（天命輪盤・魅力）' }, { t: 'fight', foe: '調戲的馬賊', n: 2, txt: '趕走來鬧場的馬賊' }] },
+  天水鎮: { who: '麥積山畫匠', a: '悟性', card: '麥積佛光', intro: '畫匠望著石窟嘆氣：「顏料用光了，佛像只畫了一半。」', st: [{ t: 'goods', g: '香料', q: 2, txt: '帶 2 件香料來磨顏料' }, { t: 'wheel', a: '悟性', txt: '一起參悟佛像神韻（天命輪盤・悟性）' }] },
+  朔州鎮: { who: '老鏢頭', a: '臂力', card: '楊家回馬槍', intro: '白髮老鏢頭：「我的鏢局被山賊盯上，還出了內鬼……」', st: [{ t: 'fight', foe: '山賊', n: 3, txt: '打退圍攻鏢局的山賊' }, { t: 'fight', foe: '叛徒鏢師', n: 2, add: 3, txt: '揪出勾結山賊的叛徒' }] },
+  大同鎮: { who: '雲岡石匠', a: '根骨', card: '雲岡金身', intro: '老石匠：「大佛的手指崩了一塊，修不起啊。」', st: [{ t: 'pay', v: 500, txt: '捐 500 兩修佛像' }, { t: 'wheel', a: '根骨', txt: '在大佛前打坐三天（天命輪盤・根骨）' }] },
+  太原鎮: { who: '晉商東家', a: '福緣', card: '老陳醋', intro: '票號東家：「北邊鬧饑荒，我想運米去賑災，可路上有劫匪。」', st: [{ t: 'goods', g: '米', q: 10, txt: '捐 10 件米' }, { t: 'fight', foe: '劫糧匪', n: 3, txt: '護送米車打退劫匪' }] },
+  濟南鎮: { who: '泉城老人', a: '根骨', card: '趵突泉水', intro: '老人：「趵突泉這陣子不冒水了，說是泉底住了怪東西。」', st: [{ t: 'wheel', a: '福緣', txt: '在泉邊祈福（天命輪盤・福緣）' }, { t: 'fight', foe: '泉底水怪', n: 1, add: 4, txt: '下泉打跑水怪' }] },
+  揚州鎮: { who: '鹽商老爺', a: '魅力', card: '揚州炒飯', intro: '胖鹽商：「瘦西湖畫舫宴缺了上好的鹽，客人要笑話我了！」', st: [{ t: 'goods', g: '鹽', q: 5, txt: '送 5 件鹽來' }, { t: 'wheel', a: '魅力', txt: '在畫舫宴上陪客（天命輪盤・魅力）' }] },
+  徽州鎮: { who: '徽墨老店', a: '悟性', card: '徽墨點穴', intro: '墨店掌櫃：「我家祖傳的墨方被賊偷了！」', st: [{ t: 'fight', foe: '偷墨賊', n: 2, txt: '追回墨方' }, { t: 'goods', g: '茶葉', q: 3, txt: '帶 3 件茶葉當謝禮（徽州人愛茶）' }] },
+  景德鎮: { who: '青花瓷匠', a: '根骨', card: '青花瓷盾', intro: '瓷匠：「官窯要一批青花，我的窯塌了……」', st: [{ t: 'goods', g: '瓷器', q: 3, txt: '先湊 3 件瓷器交差' }, { t: 'wheel', a: '悟性', txt: '幫忙看火候燒新窯（天命輪盤・悟性）' }] },
+  長沙鎮: { who: '阿嬤的孫子', a: '福緣', card: '阿嬤辣椒醬', intro: '阿嬤的孫子哭著跑來：「街上的惡霸搶了我的錢，還說要砸阿嬤的店！」', st: [{ t: 'fight', foe: '街頭惡霸', n: 2, txt: '教訓惡霸' }, { t: 'goods', g: '米', q: 5, txt: '幫阿嬤補 5 件米' }] },
+  柳州鎮: { who: '棺材鋪老闆', a: '根骨', card: '柳州壽材', intro: '棺材鋪老闆壓低聲音：「最近有人盜墓，連我的貨都偷。」', st: [{ t: 'fight', foe: '盜墓賊', n: 3, txt: '夜裡埋伏盜墓賊' }, { t: 'wheel', a: '根骨', txt: '在義莊守靈一夜（天命輪盤・根骨）' }] },
+  大理鎮: { who: '茶花姑娘', a: '身法', card: '蒼山雪', intro: '白族姑娘：「我的茶花被苗疆來的蠱師下了蠱，全枯了。」', st: [{ t: 'goods', g: '茶葉', q: 3, txt: '帶 3 件茶葉做解蠱茶' }, { t: 'fight', foe: '苗疆蠱師', n: 2, add: 2, txt: '找蠱師算帳' }] },
+  昆明鎮: { who: '滇池漁翁', a: '福緣', card: '滇池漁網', intro: '老漁翁：「滇池有條金鯉，釣到的人一輩子好運。可水匪佔了湖。」', st: [{ t: 'wheel', a: '福緣', txt: '陪漁翁釣金鯉（天命輪盤・福緣）' }, { t: 'fight', foe: '滇池水匪', n: 3, txt: '趕走水匪' }] },
+  重慶鎮: { who: '碼頭袍哥', a: '臂力', card: '袍哥一拳', intro: '光頭袍哥：「想在重慶碼頭混？先過我們這關！」', st: [{ t: 'fight', foe: '袍哥', n: 3, txt: '打贏三個袍哥' }, { t: 'fight', foe: '舵把子', n: 1, add: 5, txt: '跟舵把子單挑' }] },
+  漢中鎮: { who: '棧道老兵', a: '身法', card: '明修棧道', intro: '瘸腿老兵：「古棧道斷了，山那邊的村子斷糧了。」', st: [{ t: 'pay', v: 300, txt: '出 300 兩請人修棧道' }, { t: 'fight', foe: '蜀道山賊', n: 3, txt: '清掉棧道上的山賊' }] },
+  寧波鎮: { who: '海商陳老闆', a: '臂力', card: '戚家刀法', intro: '海商：「倭寇又上岸了，見人就砍！」', st: [{ t: 'fight', foe: '倭寇', n: 3, txt: '擋住上岸的倭寇' }, { t: 'fight', foe: '倭寇頭目', n: 1, add: 5, txt: '斬倭寇頭目' }] },
+  福州鎮: { who: '媽祖廟祝', a: '福緣', card: '媽祖庇佑', intro: '廟祝：「媽祖誕要到了，供品還缺香料。」', st: [{ t: 'goods', g: '香料', q: 2, txt: '獻 2 件香料' }, { t: 'wheel', a: '福緣', txt: '跟著繞境祈福（天命輪盤・福緣）' }] },
+  廣州鎮: { who: '十三行洋商', a: '悟性', card: '西洋懷錶', intro: '金髮洋商比手畫腳：「絲綢、瓷器，我全要！」', st: [{ t: 'goods', g: '絲綢', q: 3, txt: '交 3 件絲綢' }, { t: 'goods', g: '瓷器', q: 3, txt: '交 3 件瓷器' }] },
+  瓊州鎮: { who: '流放書生', a: '魅力', card: '天涯明月', intro: '天涯海角邊一個落魄書生：「我被貶到這裡，詩寫不出來，還被海盜搶了盤纏。」', st: [{ t: 'wheel', a: '悟性', txt: '陪他對詩（天命輪盤・悟性）' }, { t: 'fight', foe: '海盜', n: 3, txt: '去海邊找海盜討回盤纏' }] },
+};
+function tqData(n) { const b = ensureBiz(); b.tq = b.tq || {}; return b.tq[n] = b.tq[n] || { w: 0, s: 0, done: 0 }; }
+function showTownQuest(n) {
+  const Q = TQ[n], d = tqData(n); if (!Q) return;
+  if (d.done) return modal(`<h2 class="brush">${Q.who}</h2><p>「恩人又來了！」${Q.who}熱情地招呼你。</p><button class="btn" onclick="closeModal()">好</button>`);
+  const S = Q.st[d.s];
+  const need = S.t === 'goods' ? `（身上 ${(P.eco.cargo[S.g] || [0])[0]}/${S.q}）` : S.t === 'pay' ? `（身上 ${P.silver} 兩）` : '（1 行動點）';
+  modal(`<h2 class="brush">鎮上傳說・${Q.who}</h2>${typeof npcPic === 'function' ? npcPic(Q.who, 110) : ''}<p>${Q.intro}</p><p><b>第 ${d.s + 1}/${Q.st.length} 段：</b>${S.txt}${need}</p><p class="muted">完成獎勵：【${Q.card}】、${Q.a} ＋3、銀兩、鎮民信任 ＋30。</p><button class="btn red" onclick="tqDo('${n}')">去辦</button> <button class="btn ghost" onclick="closeModal()">晚點再說</button>`, { closable: 1 });
+}
+function tqNext(n) { const Q = TQ[n], d = tqData(n); d.s++; if (d.s >= Q.st.length) return tqFinish(n); save(); toast('這一段辦好了'); showTownQuest(n); }
+function tqDo(n) {
+  const Q = TQ[n], d = tqData(n), S = Q.st[d.s]; if (!S) return;
+  if (S.t === 'goods') { const h = P.eco.cargo[S.g]; if (!h || h[0] < S.q) return toast(`身上的${S.g}不夠`); h[0] -= S.q; if (!h[0]) delete P.eco.cargo[S.g]; return tqNext(n); }
+  if (S.t === 'pay') { if (P.silver < S.v) return toast('銀兩不夠'); P.silver -= S.v; return tqNext(n); }
+  if (!needAP()) return; spendAP(1); closeModal();
+  if (S.t === 'wheel') return fateWheel(Q.who, S.a, r => { if (r >= 2) tqNext(n); else { save(); modal(`<h2 class="brush">沒成</h2><p>這次不太順利，改天再試。</p><button class="btn" onclick="closeModal();showHub()">好</button>`); } });
+  const es = Array.from({ length: S.n }, (_, i) => { const e = scaleTo(makeEnemy('山賊', '山賊'), P.lv + (S.add || 0), (S.n === 1 ? 120 : 50) + P.lv * (S.n === 1 ? 14 : 8)); e.name = S.n > 1 && i ? S.foe : S.foe + (S.n > 1 ? '頭目' : ''); return e; });
+  startBattle({ meet: S.n > 1 ? '團戰' : undefined, enemies: es, allies: S.n > 1 ? teamAllies(2) : [], mode: '一般', title: `${n}・${Q.who}`, enemiesInfo: info(es), next: r => { if (r === 'win') tqNext(n); else { toast('打輸了，改天再來'); showHub(); } } });
+}
+function tqFinish(n) {
+  const Q = TQ[n], d = tqData(n); d.done = 1; const c = CARDS[Q.card], g = Math.round((800 + P.lv * 30) * incomeMul());
+  if (isItem(c)) P.items[Q.card] = (P.items[Q.card] || 0) + 3; else learnOrMastery(Q.card);
+  P.a[Q.a] += 3; P.silver += g; bizTrust(n, 30); jlog('大事', `完成${n}傳說「${Q.who}」，得到【${Q.card}】`); P.newsQ.push(`${P.name}幫了${n}的${Q.who}一個大忙，鎮上人人稱讚。`); save();
+  modal(`<h2 class="brush">${Q.who}的謝禮</h2><p>得到${isItem(c) ? ' 3 份' : ''}【${Q.card}】、${Q.a} ＋3、${g} 兩，鎮民信任 ＋30。</p>${cardHTML(Q.card)}<button class="btn" onclick="closeModal();showHub()">收下</button>`);
+}
+(function () {
+  const sb = window.startBattle;
+  window.startBattle = function (o) {
+    if (o && /・鎮上委託$/.test(o.title || '') && typeof o.next === 'function') { const n = o.title.split('・')[0], nx = o.next; o.next = r => { const res = nx(r); if (r === 'win' && TQ[n]) { const d = tqData(n); d.w++; save(); if (d.w === 3 && !d.done) setTimeout(() => showTownQuest(n), 700); } return res; }; }
+    return sb.apply(this, arguments);
+  };
+  const sp = window.spotPlaces;
+  window.spotPlaces = function (n, L) {
+    const ps = sp.apply(this, arguments); if (!Array.isArray(ps) || !L || L.kind !== 'town' || !TQ[n]) return ps;
+    const d = tqData(n), Q = TQ[n];
+    ps.splice(Math.max(0, ps.length - 1), 0, d.w >= 3 ? ['鎮上傳說', '傳', d.done ? `${Q.who}：已完成。` : `${Q.who}：第 ${d.s + 1}/${Q.st.length} 段。`, `showTownQuest('${n}')`] : ['鎮上傳說', '傳', `完成鎮上委託 3 次後解鎖（${d.w}/3）。`, `toast('再完成 ${3 - d.w} 次鎮上委託')`]);
+    return ps;
+  };
+})();
+
 ;
 // ═════════ 第十九階段：音效與配樂（2026-11-28）═════════
 // 全部用 Web Audio 即時合成，不帶任何音檔
