@@ -9249,10 +9249,10 @@ const TQ = {
 function tqData(n) { const b = ensureBiz(); b.tq = b.tq || {}; return b.tq[n] = b.tq[n] || { w: 0, s: 0, done: 0 }; }
 function showTownQuest(n) {
   const Q = TQ[n], d = tqData(n); if (!Q) return;
-  if (d.done) return modal(`<h2 class="brush">${Q.who}</h2><p>「恩人又來了！」${Q.who}熱情地招呼你。</p><button class="btn" onclick="closeModal()">好</button>`);
+  if (d.done) return modal(`<h2 class="brush">${Q.who}</h2><p>「恩人又來了！」${Q.who}熱情地招呼你。</p><button class="btn" onclick="closeModal();showHub()">好</button>`);
   const S = Q.st[d.s];
   const need = S.t === 'goods' ? `（身上 ${(P.eco.cargo[S.g] || [0])[0]}/${S.q}）` : S.t === 'pay' ? `（身上 ${P.silver} 兩）` : '（1 行動點）';
-  modal(`<h2 class="brush">鎮上傳說・${Q.who}</h2>${typeof npcPic === 'function' ? npcPic(Q.who, 110) : ''}<p>${Q.intro}</p><p><b>第 ${d.s + 1}/${Q.st.length} 段：</b>${S.txt}${need}</p><p class="muted">完成獎勵：【${Q.card}】、${Q.a} ＋3、銀兩、鎮民信任 ＋30。</p><button class="btn red" onclick="tqDo('${n}')">去辦</button> <button class="btn ghost" onclick="closeModal()">晚點再說</button>`, { closable: 1 });
+  modal(`<h2 class="brush">鎮上傳說・${Q.who}</h2>${typeof npcPic === 'function' ? npcPic(Q.who, 110) : ''}<p>${Q.intro}</p><p><b>第 ${d.s + 1}/${Q.st.length} 段：</b>${S.txt}${need}</p><p class="muted">完成獎勵：【${Q.card}】、${Q.a} ＋3、銀兩、鎮民信任 ＋30。</p><button class="btn red" onclick="tqDo('${n}')">去辦</button> <button class="btn ghost" onclick="closeModal();showHub()">晚點再說</button>`);
 }
 function tqNext(n) { const Q = TQ[n], d = tqData(n); d.s++; if (d.s >= Q.st.length) return tqFinish(n); save(); toast('這一段辦好了'); showTownQuest(n); }
 function tqDo(n) {
