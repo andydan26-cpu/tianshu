@@ -7505,9 +7505,11 @@ const gmP = v => P.t.m === 7 ? v / 2 : v;
 function ghostPill() { if (P.silver < gmP(400)) return toast('銀兩不夠'); if (!lifeOnce('gpill')) return toast('這個月買過了，鬼差說多吃會變鬼'); P.silver -= gmP(400); const k = pick(ATTRS); P.a[k]++; save(); toast(`吞下洗髓丹，${k} ＋1`); showHub(); }
 function ghostForget() { if (P.silver < gmP(200)) return toast('銀兩不夠'); P.silver -= gmP(200); P.xin = xinMax(P); if (P.flags) delete P.flags.為情所困; save(); toast('一碗忘情水下肚，前塵往事都淡了'); showHub(); }
 function ghostDice() {
+  if ((P.a.臂力 || 0) < 100) return modal(`<h2 class="brush">賭命骰</h2><p>沒有臉的莊家捏了捏你的手臂，嗤笑一聲：「這點力氣，連骰盅都搖不動。臂力練到 100 再來。」</p><p class="muted">你的臂力 ${P.a.臂力}／100</p><button class="btn" onclick="closeModal()">走</button>`);
   modal(`<h2 class="brush">賭命骰</h2><p>一個沒有臉的莊家搖著骰盅：「押多少？」</p><div class="row" style="gap:6px;flex-wrap:wrap">${[1000, 10000, 100000, 1000000].map(v => `<button class="btn" ${P.silver < v ? 'disabled' : ''} onclick="ghostBet(${v})">押 ${v >= 10000 ? v / 10000 + ' 萬' : v}</button>`).join('')}</div><p class="muted" style="margin-top:6px">大吉 ×100、吉 ×2；平以下全輸，還得賣命或逃跑。</p><div></div><button class="btn ghost" style="margin-top:8px" onclick="closeModal()">不賭了</button>`);
 }
 function ghostBet(v) {
+  if ((P.a.臂力 || 0) < 100) return ghostDice();
   if (P.silver < v) return; P.silver -= v; closeModal();
   fateWheel('賭命骰', '福緣', r => {
     if (r >= 3) { const m = r === 4 ? 100 : 2; P.silver += v * m; save(); return modal(`<h2 class="brush">贏了！</h2><p>拿回 ${v * m} 兩。莊家的臉好像笑了一下。</p><button class="btn" onclick="closeModal();showHub()">好</button>`); }
